@@ -173,7 +173,9 @@ const TextStage = memo(function TextStage({
       setFontPx((width * fontSize) / 1000);
     };
     update();
-    const RO = (window as any).ResizeObserver;
+    const RO = (typeof window !== "undefined"
+      ? (window as Window & typeof globalThis).ResizeObserver
+      : undefined);
     const ro = RO ? new RO(update) : undefined;
     if (ro) ro.observe(el);
     window.addEventListener("resize", update);

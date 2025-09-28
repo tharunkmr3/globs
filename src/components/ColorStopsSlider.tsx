@@ -9,7 +9,6 @@ type Props = {
   min?: number;
   max?: number;
   step?: number;
-  palette: string[];
   id?: string;
 };
 
@@ -19,7 +18,6 @@ export default function ColorStopsSlider({
   min = 3,
   max = 8,
   step = 1,
-  palette,
   id,
 }: Props) {
   const markers = useMemo(() => {

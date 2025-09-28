@@ -1,3 +1,5 @@
+import { adjustSaturation } from "@/lib/glob";
+
 export function generateTextSVG({
   resolution,
   text,
@@ -18,7 +20,10 @@ export function generateTextSVG({
   noise: number;
 }) {
   const angle = isFinite(rotation) ? ((rotation % 360) + 360) % 360 : 0;
-  const stops = (palette.length ? palette : ["#ffffff", "#dddddd"]).map((c, i) => {
+  const satPalette = (palette.length ? palette : ["#ffffff", "#dddddd"]).map((c) =>
+    adjustSaturation(c, saturation),
+  );
+  const stops = satPalette.map((c, i) => {
     const pct = Math.round((i / Math.max(1, palette.length - 1)) * 100);
     return `<stop offset="${pct}%" stop-color="${c}"/>`;
   });

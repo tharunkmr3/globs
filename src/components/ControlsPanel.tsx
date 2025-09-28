@@ -130,7 +130,6 @@ export default function ControlsPanel({
                 max={8}
                 step={1}
                 value={colorCount}
-                palette={palette}
                 onChange={(next) => setColorCount(next)}
               />
             </div>
