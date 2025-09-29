@@ -277,9 +277,9 @@ export default function Home() {
 
         <main className="flex flex-1 flex-col lg:flex-row relative">
       
-          <section className="flex-1">
+          <section className="flex-1 flex flex-col">
           <AppHeader />
-            <div className="relative flex h-full flex-col items-center justify-center px-6 py-10">
+            <div className="relative flex flex-1 flex-col items-center justify-center px-6 py-10">
              
               <div className="relative w-full" style={{ aspectRatio: "1 / 1", maxWidth: PREVIEW_SIZE }}>
                 {/* Keep both layers mounted; toggle visibility to preserve text DOM */}

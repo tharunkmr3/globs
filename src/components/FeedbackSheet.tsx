@@ -116,7 +116,7 @@ export default function FeedbackSheet({ open, onClose, anchorRef }: FeedbackShee
               size="sm"
               variant="ghost"
               onClick={onClose}
-              className="rounded-sm border border-white/5 bg-white/5 px-3 text-slate-200 hover:bg-white/10"
+              className="rounded-sm border border-white/5 bg-white/5 px-3 text-slate-200 hover:bg-white/10 hover:text-slate-100"
             >
               Cancel
             </Button>
