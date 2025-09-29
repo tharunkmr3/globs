@@ -16,8 +16,13 @@ export type GlobSettings = {
   shape: "circle" | "rectangle" | "text";
   noise: number;
   scale: number;
-  // Text content when shape === "text"
-  text?: string;
+  // Text styling when shape === "text"
+  text: string;
+  textFont: string;
+  textAlign: "left" | "center" | "right";
+  textBold: boolean;
+  textItalic: boolean;
+  textUnderline: boolean;
 };
 
 export const BASE_RESOLUTION = 512;

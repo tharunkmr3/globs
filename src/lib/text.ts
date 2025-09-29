@@ -1,4 +1,11 @@
 import { adjustSaturation } from "@/lib/glob";
+import { fontStackFor } from "@/lib/text-fonts";
+
+const ALIGN_PROPS: Record<"left" | "center" | "right", { textAnchor: "start" | "middle" | "end"; x: number }> = {
+  left: { textAnchor: "start", x: 120 },
+  center: { textAnchor: "middle", x: 500 },
+  right: { textAnchor: "end", x: 880 },
+};
 
 export function generateTextSVG({
   resolution,
@@ -9,6 +16,11 @@ export function generateTextSVG({
   saturation,
   scale,
   noise,
+  textFont,
+  textAlign,
+  textBold,
+  textItalic,
+  textUnderline,
 }: {
   resolution: number;
   text: string;
@@ -18,6 +30,11 @@ export function generateTextSVG({
   saturation: number;
   scale: number;
   noise: number;
+  textFont: string;
+  textAlign: "left" | "center" | "right";
+  textBold: boolean;
+  textItalic: boolean;
+  textUnderline: boolean;
 }) {
   const angle = isFinite(rotation) ? ((rotation % 360) + 360) % 360 : 0;
   const satPalette = (palette.length ? palette : ["#ffffff", "#dddddd"]).map((c) =>
@@ -34,6 +51,13 @@ export function generateTextSVG({
   const maxBox = 900;
   const avgCharRatio = 0.58;
   const maxCharsPerLine = Math.max(1, Math.floor(maxBox / (fontSize * avgCharRatio)));
+
+  const fontWeight = textBold ? 700 : 400;
+  const fontStyle = textItalic ? "italic" : "normal";
+  const textDecoration = textUnderline ? "underline" : "none";
+  const fontFamily = fontStackFor(textFont);
+  const escapedFontFamily = escapeAttr(fontFamily);
+  const alignment = ALIGN_PROPS[textAlign] ?? ALIGN_PROPS.center;
 
   const wrapped: string[] = [];
   (text || "").split(/\n/).forEach((para, pi, arr) => {
@@ -63,7 +87,7 @@ export function generateTextSVG({
   const tspans = lines
     .map((line, i) => {
       const dy = i === 0 ? `${-(lines.length - 1) / 2 * lineHeightEm}em` : `${lineHeightEm}em`;
-      return `<tspan x="50%" dy="${dy}">${escapeXml(line)}</tspan>`;
+      return `<tspan x="${alignment.x}" dy="${dy}">${escapeXml(line)}</tspan>`;
     })
     .join("");
 
@@ -89,16 +113,16 @@ export function generateTextSVG({
       <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${noiseOpacity} 0" />
     </filter>
     <clipPath id="clip">
-      <text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" font-weight="800" font-family="system-ui, ui-sans-serif, Inter, Segoe UI, Roboto">
+      <text x="${alignment.x}" y="50%" text-anchor="${alignment.textAnchor}" dominant-baseline="central" font-size="${fontSize}" font-weight="${fontWeight}" font-family="${escapedFontFamily}" font-style="${fontStyle}" text-decoration="${textDecoration}">
         ${tspans}
       </text>
     </clipPath>
   </defs>
   <g transform="translate(500 500) scale(${scaleClamp}) translate(-500 -500)">
     ${blurPx > 0 ? `<g filter=\"url(#clipBlur)\" opacity=\"0.9\">
-      <text x=\"50%\" y=\"50%\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"${fontSize}\" font-weight=\"800\" font-family=\"system-ui, ui-sans-serif, Inter, Segoe UI, Roboto\" fill=\"url(#grad)\">${tspans}</text>
+      <text x=\"${alignment.x}\" y=\"50%\" text-anchor=\"${alignment.textAnchor}\" dominant-baseline=\"central\" font-size=\"${fontSize}\" font-weight=\"${fontWeight}\" font-family=\"${escapedFontFamily}\" font-style=\"${fontStyle}\" text-decoration=\"${textDecoration}\" fill=\"url(#grad)\">${tspans}</text>
     </g>` : ""}
-    <text x=\"50%\" y=\"50%\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"${fontSize}\" font-weight=\"800\" font-family=\"system-ui, ui-sans-serif, Inter, Segoe UI, Roboto\" fill=\"url(#grad)\">${tspans}</text>
+    <text x=\"${alignment.x}\" y=\"50%\" text-anchor=\"${alignment.textAnchor}\" dominant-baseline=\"central\" font-size=\"${fontSize}\" font-weight=\"${fontWeight}\" font-family=\"${escapedFontFamily}\" font-style=\"${fontStyle}\" text-decoration=\"${textDecoration}\" fill=\"url(#grad)\">${tspans}</text>
     ${noiseOpacity > 0 ? `<g clip-path=\"url(#clip)\" style=\"mix-blend-mode:overlay\"><rect x=\"0\" y=\"0\" width=\"1000\" height=\"1000\" filter=\"url(#noise)\" /></g>` : ""}
   </g>
 </svg>`;
@@ -113,4 +137,8 @@ function escapeXml(s: string) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;");
+}
+
+function escapeAttr(value: string) {
+  return value.replace(/"/g, "&quot;");
 }

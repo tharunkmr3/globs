@@ -60,7 +60,7 @@ export default function ControlsPanel({
           </div>
 
           <div className="space-y-2 px-4">
-            <Label className="text-sm font-medium text-slate-400">Display</Label>
+            <Label className="text-sm font-medium text-slate-400">Shape</Label>
             <TooltipProvider delayDuration={150}>
               <div className="flex gap-2">
                 {SHAPE_OPTIONS.map(({ value, label, icon: Icon }) => {

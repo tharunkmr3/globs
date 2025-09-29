@@ -5,9 +5,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppHeader from "@/components/AppHeader";
 import GlobPreview from "@/components/GlobPreview";
 import TextStage from "@/components/TextStage";
+import TextEditorPopup from "@/components/TextEditorPopup";
 import { generateTextSVG } from "@/lib/text";
 import ControlsPanel from "@/components/ControlsPanel";
 import ShuffleButton from "@/components/ShuffleButton";
+import { DEFAULT_TEXT_FONT } from "@/lib/text-fonts";
 
 import {
   GlobSettings,
@@ -34,14 +36,31 @@ export default function Home() {
     noise: 0.12,
     scale: 1,
     text: "",
+    textFont: DEFAULT_TEXT_FONT,
+    textAlign: "center",
+    textBold: true,
+    textItalic: false,
+    textUnderline: false,
   });
   const [colorCount, setColorCount] = useState(4);
   const [paletteSeed, setPaletteSeed] = useState(INITIAL_PALETTE_SEED);
   const [shapeSeed, setShapeSeed] = useState(INITIAL_SHAPE_SEED);
-  const [textFocusKey, setTextFocusKey] = useState(0);
   const helloSeededRef = useRef(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const textStageRef = useRef<HTMLDivElement | null>(null);
+  const [isTextEditorOpen, setTextEditorOpen] = useState(false);
+  const [textEditorAnchor, setTextEditorAnchor] = useState<DOMRect | null>(null);
+
+  const handleOpenTextEditor = useCallback(() => {
+    if (settings.shape !== "text") return;
+    setTextEditorOpen(true);
+    if (textStageRef.current) {
+      setTextEditorAnchor(textStageRef.current.getBoundingClientRect());
+    } else {
+      setTextEditorAnchor(null);
+    }
+  }, [settings.shape]);
 
   const handleShuffle = useCallback(() => {
     const seed = randomSeed();
@@ -68,10 +87,29 @@ export default function Home() {
     handleShuffle();
   }, [handleShuffle]);
 
+  useEffect(() => {
+    if (settings.shape !== "text") {
+      setTextEditorOpen(false);
+    }
+  }, [settings.shape]);
+
+  useEffect(() => {
+    if (!isTextEditorOpen) return;
+    const updateAnchor = () => {
+      if (textStageRef.current) {
+        setTextEditorAnchor(textStageRef.current.getBoundingClientRect());
+      }
+    };
+    updateAnchor();
+    window.addEventListener("resize", updateAnchor);
+    return () => {
+      window.removeEventListener("resize", updateAnchor);
+    };
+  }, [isTextEditorOpen]);
+
   // When entering text mode, seed default text once and focus the editor
   useEffect(() => {
     if (settings.shape === "text") {
-      setTextFocusKey((k) => k + 1);
       if (!helloSeededRef.current && (!settings.text || settings.text.trim().length === 0)) {
         helloSeededRef.current = true;
         setSettings((prev) => ({ ...prev, text: "Hello world" }));
@@ -147,6 +185,11 @@ export default function Home() {
           saturation: settings.saturation,
           scale: settings.scale,
           noise: settings.noise,
+          textFont: settings.textFont,
+          textAlign: settings.textAlign,
+          textBold: settings.textBold,
+          textItalic: settings.textItalic,
+          textUnderline: settings.textUnderline,
         });
 
         if (format === "svg") {
@@ -249,6 +292,7 @@ export default function Home() {
                   style={{ width: "100%", height: "100%", opacity: settings.shape !== "text" ? 1 : 0, pointerEvents: settings.shape !== "text" ? "auto" as const : "none" as const }}
                 />
                 <TextStage
+                  ref={textStageRef}
                   text={settings.text}
                   palette={palette}
                   rotation={settings.rotation}
@@ -256,8 +300,12 @@ export default function Home() {
                   saturation={settings.saturation}
                   scale={settings.scale}
                   noise={settings.noise}
-                  focusKey={textFocusKey}
-                  onTextChange={(val) => setSettings((prev) => ({ ...prev, text: val }))}
+                  textFont={settings.textFont}
+                  textAlign={settings.textAlign}
+                  textBold={settings.textBold}
+                  textItalic={settings.textItalic}
+                  textUnderline={settings.textUnderline}
+                  onRequestEdit={settings.shape === "text" ? handleOpenTextEditor : undefined}
                   className={`absolute inset-0 flex items-center justify-center overflow-hidden ${settings.shape === "text" ? "opacity-100" : "opacity-0 pointer-events-none"}`}
                 />
               </div>
@@ -279,7 +327,26 @@ export default function Home() {
             onDownload={handleDownload}
           />
         </main>
-        
+        <TextEditorPopup
+          open={isTextEditorOpen && settings.shape === "text"}
+          onClose={() => setTextEditorOpen(false)}
+          anchorRect={textEditorAnchor}
+          value={{
+            text: settings.text,
+            textFont: settings.textFont,
+            textAlign: settings.textAlign,
+            textBold: settings.textBold,
+            textItalic: settings.textItalic,
+            textUnderline: settings.textUnderline,
+          }}
+          onChange={(updates) =>
+            setSettings((prev) => ({
+              ...prev,
+              ...updates,
+            }))
+          }
+        />
+      
       </div>
     </div>
   );
