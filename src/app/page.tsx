@@ -17,6 +17,7 @@ import {
   createSegments,
   renderGlob,
   generateFileName,
+  BASE_RESOLUTION,
 } from "@/lib/glob";
 
 const PREVIEW_SIZE = 360;
@@ -25,8 +26,8 @@ const INITIAL_SHAPE_SEED = 873421;
 
 export default function Home() {
   const [settings, setSettings] = useState<GlobSettings>({
-    resolution: 1024,
-    blur: 120,
+    resolution: BASE_RESOLUTION * 5, // default 5x export
+    blur: 400, // default heavy blur
     rotation: 0,
     saturation: 1.1,
     shape: "circle",
@@ -220,6 +221,12 @@ export default function Home() {
     [palette, segments, settings, shapeSeed],
   );
 
+  const previewSettings = useMemo(() => {
+    const previewRes = BASE_RESOLUTION; // 1x for preview
+    const ratio = Math.max(0.01, previewRes / Math.max(1, settings.resolution));
+    return { ...settings, resolution: previewRes, blur: Math.max(0, Math.round(settings.blur * ratio)) };
+  }, [settings]);
+
   return (
     <div className="relative min-h-screen bg-[#1a1a1c] text-slate-400">
       <div className="relative z-10 flex min-h-screen flex-col">
@@ -237,7 +244,7 @@ export default function Home() {
                   ref={canvasRef}
                   palette={palette}
                   segments={segments}
-                  settings={settings}
+                  settings={previewSettings}
                   seed={shapeSeed}
                   style={{ width: "100%", height: "100%", opacity: settings.shape !== "text" ? 1 : 0, pointerEvents: settings.shape !== "text" ? "auto" as const : "none" as const }}
                 />

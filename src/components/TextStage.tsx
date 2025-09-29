@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useEffect, useId, useMemo, useRef, useState, useLayoutEffect } from "react";
+import React, { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { adjustSaturation } from "@/lib/glob";
 
 type TextStageProps = {
@@ -43,8 +43,7 @@ const TextStage = memo(function TextStage({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const editableRef = useRef<HTMLDivElement | null>(null);
   const [fontPx, setFontPx] = useState(14);
-  const [caret, setCaret] = useState<{ x: number; y: number; height: number; width: number } | null>(null);
-  const caretIndexRef = useRef<number | null>(null);
+  // Rely on the native caret inside the contentEditable; no custom caret box
   // Wrap text to fit within the viewBox width using an average glyph ratio
   const wrapLines = (raw: string) => {
     const paragraphs = (raw || "").split(/\n/);
@@ -92,65 +91,8 @@ const TextStage = memo(function TextStage({
     return result.length ? result : [""];
   };
 
-  const [visualLines, setVisualLines] = useState<string[] | null>(null);
-
-  // Measure actual line wraps from the editable DOM for perfect caret/text alignment
-  useEffect(() => {
-    const ed = editableRef.current;
-    if (!ed) { setVisualLines(null); return; }
-    const tn = ed.firstChild as Text | null;
-    if (!tn || tn.nodeType !== Node.TEXT_NODE) { setVisualLines(null); return; }
-    const len = tn.textContent?.length ?? 0;
-    if (len === 0) { setVisualLines([""]); return; }
-
-    const r = document.createRange();
-    const rects: Array<{ i: number; rect: DOMRect }> = [];
-    for (let i = 0; i < len; i++) {
-      r.setStart(tn, i);
-      r.setEnd(tn, i + 1);
-      let rect = r.getClientRects()[0] ?? r.getBoundingClientRect();
-      if (!rect || rect.width === 0 || rect.height === 0) {
-        // Fallback marker for whitespace or edge cases
-        const marker = document.createElement("span");
-        marker.textContent = "\u200a";
-        marker.style.display = "inline-block";
-        marker.style.width = "1px";
-        marker.style.height = "1em";
-        marker.style.opacity = "0";
-        r.insertNode(marker);
-        rect = marker.getBoundingClientRect();
-        marker.remove();
-      }
-      if (rect) rects.push({ i, rect });
-    }
-    if (rects.length === 0) { setVisualLines(null); return; }
-    // Group indices by row (y position)
-    const rows: Array<{ top: number; indices: number[] }> = [];
-    const eps = 2; // px tolerance
-    rects.forEach(({ i, rect }) => {
-      const y = Math.round(rect.top);
-      let row = rows.find((r) => Math.abs(r.top - y) <= eps);
-      if (!row) { row = { top: y, indices: [] }; rows.push(row); }
-      row.indices.push(i);
-    });
-    rows.sort((a, b) => a.top - b.top);
-    const content = tn.textContent ?? "";
-    const lines: string[] = [];
-    rows.forEach((row, idx) => {
-      const start = Math.min(...row.indices);
-      const end = Math.max(...row.indices) + 1;
-      lines.push(content.slice(start, end));
-      // If there was an explicit newline between rows, preserve an empty line
-      if (idx < rows.length - 1) {
-        const nextStart = Math.min(...rows[idx + 1].indices);
-        const between = content.slice(end, nextStart);
-        if (between.includes("\n")) lines.push("");
-      }
-    });
-    setVisualLines(lines.length ? lines : [content]);
-  }, [text, fontPx]);
-
-  const lines = visualLines ?? wrapLines(text);
+  // Lightweight: skip expensive DOM Range measurement; use heuristic wrapping only
+  const lines = wrapLines(text);
 
   // Blur tamed for text
   const blurPx = Math.min(18, Math.max(0, Math.round(blur * 0.14)));
@@ -185,112 +127,19 @@ const TextStage = memo(function TextStage({
     };
   }, [fontSize]);
 
-  // focus control
+  // focus control (place caret at end on entry)
   useEffect(() => {
     const el = rootRef.current?.querySelector('[data-role="editable-text"]') as HTMLDivElement | null;
     if (el) {
       el.focus({ preventScroll: true });
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      range.collapse(false);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
+      // Native caret; avoid manual Range mutations for stability
     }
   }, [focusKey]);
-
-  // Selection tracking → update custom caret
-  const updateCaret = () => {
-    if (!editableRef.current || !rootRef.current) return setCaret(null);
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return setCaret(null);
-    const range = sel.getRangeAt(0);
-    if (!editableRef.current.contains(sel.anchorNode)) return setCaret(null);
-    if (!range.collapsed) return setCaret(null);
-    // Remember logical caret index to restore after React updates content
-    const tn = editableRef.current.firstChild as Text | null;
-    if (tn) {
-      const anchorNode = sel.anchorNode as (Node | null);
-      let index = sel.anchorOffset;
-      if (anchorNode !== tn) {
-        // Fallback: clamp to end if selection anchored on the container
-        index = tn.textContent ? tn.textContent.length : 0;
-      }
-      caretIndexRef.current = index;
-    }
-    const r = range.cloneRange();
-    let rect: DOMRect | null = r.getClientRects()[0] ?? r.getBoundingClientRect();
-    if (!rect || rect.width === 0 || rect.height === 0) {
-      const marker = document.createElement("span");
-      marker.textContent = "\u200a"; // hair space
-      marker.style.display = "inline-block";
-      marker.style.width = "1px";
-      marker.style.height = "1em";
-      marker.style.opacity = "0";
-      r.insertNode(marker);
-      rect = marker.getBoundingClientRect();
-      marker.remove();
-    }
-    if (!rect) return setCaret(null);
-    const bounds = rootRef.current.getBoundingClientRect();
-    const x = ((rect.left - bounds.left) / bounds.width) * 1000;
-    const y = ((rect.top - bounds.top) / bounds.height) * 1000;
-    const height = (rect.height / bounds.height) * 1000;
-    const width = (2 / bounds.width) * 1000; // 2px
-    setCaret({ x, y, height, width });
-  };
-
-  // After text prop changes, restore caret to previous logical index if focused
-  useLayoutEffect(() => {
-    const el = editableRef.current;
-    if (!el) return;
-    if (document.activeElement !== el) return; // only when editing
-    const index = caretIndexRef.current;
-    if (index == null) return;
-    const tn = el.firstChild as Text | null;
-    if (!tn) return;
-    const clamped = Math.max(0, Math.min(index, tn.textContent ? tn.textContent.length : 0));
-    const range = document.createRange();
-    range.setStart(tn, clamped);
-    range.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    // Schedule caret box recompute
-    requestAnimationFrame(updateCaret);
-  }, [text]);
-
-  useEffect(() => {
-    const onSel = () => updateCaret();
-    document.addEventListener("selectionchange", onSel);
-    return () => document.removeEventListener("selectionchange", onSel);
-  }, []);
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (!rootRef.current) return;
-      if (!(e.target instanceof Node)) return;
-      if (!rootRef.current.contains(e.target)) setCaret(null);
-    };
-    document.addEventListener("mousedown", onDown, true);
-    return () => document.removeEventListener("mousedown", onDown, true);
-  }, []);
+  // No custom caret listeners; rely on native caret for accuracy and performance
 
   const handleInput = (e: React.FormEvent<HTMLDivElement>) => {
-    // Capture selection index before updating parent state
-    updateCaret();
     const next = (e.currentTarget.innerText ?? "").replace(/\u00A0/g, " "); // replace nbsp
-    // Predict final caret index after this input (length delta heuristic)
-    if (typeof text === "string") {
-      const prevLen = text.length;
-      const nextLen = next.length;
-      const delta = nextLen - prevLen;
-      if (caretIndexRef.current != null) {
-        caretIndexRef.current = Math.max(0, (caretIndexRef.current as number) + delta);
-      }
-    }
     onTextChange?.(next);
-    requestAnimationFrame(updateCaret);
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
@@ -321,21 +170,15 @@ const TextStage = memo(function TextStage({
             if (e.key === "Enter") {
               e.preventDefault();
               document.execCommand("insertText", false, "\n");
-              requestAnimationFrame(updateCaret);
             }
           }}
-          onKeyUp={updateCaret}
-          onClick={updateCaret}
-          onMouseUp={updateCaret}
-          onFocus={updateCaret}
-          onBlur={() => setCaret(null)}
           style={{
             width: "90%",
             outline: "none",
             background: "transparent",
             color: "transparent",
             WebkitTextFillColor: "transparent",
-            caretColor: "transparent",
+            caretColor: "#ffffff",
             whiteSpace: "pre-wrap",
             textAlign: "center",
             fontFamily: "system-ui, ui-sans-serif, Inter, Segoe UI, Roboto",
@@ -414,16 +257,7 @@ const TextStage = memo(function TextStage({
           </g>
         )}
 
-        {caret && (
-          <rect
-            x={caret.x}
-            y={caret.y}
-            width={caret.width}
-            height={caret.height}
-            fill="#ffffff"
-            style={{ opacity: 0.9, animation: "caretBlink 1.1s steps(1,end) infinite" }}
-          />
-        )}
+        {/* Native caret is used; custom caret removed */}
       </svg>
     </div>
   );

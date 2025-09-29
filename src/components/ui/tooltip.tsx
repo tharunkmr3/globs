@@ -19,10 +19,12 @@ const TooltipContent = React.forwardRef<
     ref={ref}
     sideOffset={sideOffset}
     className={cn(
-      "z-50 overflow-hidden rounded-md border border-white/15 bg-[#1e1e24]/95 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg backdrop-blur-sm",
+      "z-50 overflow-hidden rounded-md border border-white/15 bg-[#1e1e24]/95 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg backdrop-blur-sm [-webkit-backdrop-filter:blur(6px)]",
       "animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
       className,
     )}
+    // Safari: ensure prefixed backdrop-filter is applied
+    style={{ WebkitBackdropFilter: "blur(6px)" }}
     {...props}
   />
 ));

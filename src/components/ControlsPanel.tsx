@@ -39,17 +39,17 @@ export default function ControlsPanel({
     const base = 70 + 25 * m; // ~120px at 1024px (m=2)
     const scaleFactor = 0.35 + 0.65 * Math.pow(clampedScale, 1.2); // reduce strongly for small shapes
     const blur = Math.round(base * scaleFactor);
-    return Math.max(20, Math.min(200, blur));
+    return Math.max(20, Math.min(320, blur));
   };
 
-  // Keep blur in sync when resolution or scale changes (from anywhere)
-  useEffect(() => {
-    setSettings((prev) => {
-      const nextBlur = computeAutoBlur(prev.resolution, prev.scale);
-      if (nextBlur === prev.blur) return prev;
-      return { ...prev, blur: nextBlur };
-    });
-  }, [settings.resolution, settings.scale, setSettings]);
+  // Auto blur disabled – keep default blur as set in page.tsx
+  // useEffect(() => {
+  //   setSettings((prev) => {
+  //     const nextBlur = computeAutoBlur(prev.resolution, prev.scale);
+  //     if (nextBlur === prev.blur) return prev;
+  //     return { ...prev, blur: nextBlur };
+  //   });
+  // }, [settings.resolution, settings.scale, setSettings]);
   return (
     <aside className="w-full border-l border-white/10 bg-[#0b0b11]/95 text-slate-400 lg:w-[280px]">
       <div className="sticky top-2 flex h-[calc(100vh-80px)] flex-col gap-4 overflow-y-auto">
@@ -103,14 +103,10 @@ export default function ControlsPanel({
               step={5}
               value={[Math.round(settings.scale * 100)]}
               onValueChange={(value) =>
-                setSettings((prev) => {
-                  const scale = Math.max(0.1, (value[0] ?? prev.scale * 100) / 100);
-                  return {
-                    ...prev,
-                    scale,
-                    blur: computeAutoBlur(prev.resolution, scale),
-                  };
-                })
+                setSettings((prev) => ({
+                  ...prev,
+                  scale: Math.max(0.1, (value[0] ?? prev.scale * 100) / 100),
+                }))
               }
               dir="ltr" className="mt-2 w-full text-slate-600"
             />
@@ -221,9 +217,33 @@ export default function ControlsPanel({
             />
           </div>
 
+          {/* Blur slider hidden by request
+          <div className="space-y-2 px-4">
+            <div className="flex items-center justify-between text-slate-500">
+              <Label htmlFor="blur" className="text-sm font-medium text-slate-400">Blur</Label>
+              <span className="text-sm text-slate-300">{Math.round(settings.blur)}px</span>
+            </div>
+            <Slider
+              id="blur"
+              min={0}
+              max={400}
+              step={5}
+              value={[Math.round(settings.blur)]}
+              onValueChange={(value) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  blur: Math.max(0, Math.min(400, value[0] ?? prev.blur)),
+                }))
+              }
+              dir="ltr" className="mt-2 w-full text-slate-600"
+            />
+          </div>
+          */}
+
           <div className="h-[1px] bg-white/5 w-full" />
 
           <div className="flex flex-col gap-4 px-4">
+            {/* Export Resolution selector hidden by request
             <div className="space-y-2">
               <div className="flex items-center justify-between text-slate-500">
                 <Label className="text-sm font-medium text-slate-400">Export Resolution</Label>
@@ -265,6 +285,7 @@ export default function ControlsPanel({
                 </div>
               </TooltipProvider>
             </div>
+            */}
             <div className="flex gap-2">
               <Button
                 size="sm"

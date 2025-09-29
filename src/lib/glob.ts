@@ -1,4 +1,5 @@
 // Core glob logic: types, palette, segments, rendering, and helpers
+import { gpuBlurToCanvas } from "@/lib/gl_blur";
 
 export type Segment = {
   color: string;
@@ -222,7 +223,7 @@ export function renderGlob(
   canvas.height = resolution;
   ctx.clearRect(0, 0, resolution, resolution);
 
-  const blurPx = Math.max(5, blur);
+  const blurPx = Math.max(0, Math.round(blur));
   const scaleFactor = Math.max(0.1, Math.min(1, scale));
   const drawRadius = (resolution / 2) * scaleFactor;
   const extra = Math.max(blurPx * 3, resolution * 0.2);
@@ -286,9 +287,58 @@ export function renderGlob(
     offCtx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  ctx.filter = `blur(${blurPx}px)`;
-  ctx.drawImage(offCanvas, extra, extra, resolution, resolution, 0, 0, resolution, resolution);
-  ctx.filter = "none";
+  // Preferred: GPU separable Gaussian blur for consistent Safari quality
+  const srcToDestScale = resolution / offSize;
+  const usedGpu = gpuBlurToCanvas(ctx, offCanvas, blurPx, srcToDestScale, extra);
+  if (!usedGpu) {
+    // Fallbacks if WebGL unavailable
+    const isSafari = typeof navigator !== "undefined" && /\bSafari\//.test(navigator.userAgent) && !/\bChrom(e|ium)\//.test(navigator.userAgent);
+    const drawWithCanvasFilter = () => {
+      ctx.save();
+      if (blurPx > 0.5) {
+        ctx.filter = `blur(${blurPx}px)`;
+      }
+      ctx.drawImage(offCanvas, -extra, -extra, offSize, offSize);
+      ctx.filter = "none";
+      ctx.restore();
+    };
+    const drawWithMultiSample = () => {
+      if (blurPx <= 0.5) {
+        ctx.drawImage(offCanvas, -extra, -extra, offSize, offSize);
+        return;
+      }
+      const radius = Math.max(1, Math.round(blurPx));
+      const samples = Math.min(48, Math.max(12, Math.round(radius / 3)));
+      const rings = Math.max(2, Math.round(Math.sqrt(samples)));
+      const perRing = Math.max(6, Math.round(samples / rings));
+      const maxOffset = Math.max(1, Math.round(radius / 6));
+      ctx.save();
+      ctx.globalAlpha = 1 / (rings * perRing + 1);
+      ctx.drawImage(offCanvas, -extra, -extra, offSize, offSize);
+      for (let r = 1; r <= rings; r++) {
+        const ringRadius = (r / rings) * maxOffset;
+        for (let i = 0; i < perRing; i++) {
+          const theta = (i / perRing) * Math.PI * 2;
+          const dx = Math.cos(theta) * ringRadius;
+          const dy = Math.sin(theta) * ringRadius;
+          ctx.drawImage(offCanvas, -extra + dx, -extra + dy, offSize, offSize);
+        }
+      }
+      ctx.restore();
+    };
+    if (!isSafari) {
+      drawWithCanvasFilter();
+    } else {
+      try {
+        drawWithCanvasFilter();
+        ctx.clearRect(0, 0, resolution, resolution);
+        drawWithMultiSample();
+      } catch {
+        ctx.clearRect(0, 0, resolution, resolution);
+        drawWithMultiSample();
+      }
+    }
+  }
 
   if (noise > 0) {
     const noiseCanvas = document.createElement("canvas");

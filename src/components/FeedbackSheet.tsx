@@ -39,15 +39,20 @@ export default function FeedbackSheet({ open, onClose, anchorRef }: FeedbackShee
   return (
     <div
       aria-hidden={!open}
-      className={`absolute right-0 top-full z-50 mt-2 w-80 ${open ? "" : "pointer-events-none"}`}
+      className={`absolute right-0 top-full z-50 mt-2 w-80 transition duration-200 ${
+        open ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2 pointer-events-none"
+      }`}
     >
       <div
         ref={contentRef}
         role="dialog"
         aria-label="Send feedback"
-        className={`overflow-hidden rounded-xl border border-white/10 bg-gray-950 shadow-xl backdrop-blur-sm transition duration-200 will-change-transform ${
-          open ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2 pointer-events-none"
-        }`}
+        className={
+          "overflow-hidden rounded-xl border border-white/10 bg-black/60 shadow-xl backdrop-blur-sm " +
+          "[-webkit-backdrop-filter:blur(6px)]"
+        }
+        // Safari: ensure prefixed backdrop-filter is applied
+        style={{ WebkitBackdropFilter: "blur(6px)" }}
       >
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <h3 className="text-sm font-semibold text-slate-100">Send Feedback</h3>
