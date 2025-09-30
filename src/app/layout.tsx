@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,9 +14,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Glob Creator",
+  title: {
+    default: "Creative Playground",
+    template: "%s | Creative Playground",
+  },
   description:
-    "Generate soft gradient globes from Tailwind colors, blur them to perfection, and export high-res PNGs in one click.",
+    "A growing collection of creative tooling experiments. Launch Glob Creator and future mini-apps from one place.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1a1a1c",
 };
 
 export default function RootLayout({
@@ -28,6 +36,15 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} bg-background text-foreground antialiased`}
       >
+        <Toaster
+          position="bottom-center"
+          duration={5000}
+          theme="dark"
+          toastOptions={{
+            className: "!w-auto !rounded-md !border !border-white/10 !bg-[#0f0f13]/95 !backdrop-blur-md !py-2 !px-3.5 !text-sm !text-white !shadow-[0px_14px_40px_-18px_rgba(0,0,0,0.65)]",
+            descriptionClassName: "!text-xs !text-white/70",
+          }}
+        />
         {children}
       </body>
     </html>
