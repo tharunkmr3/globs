@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Brain03Icon, HairDryerIcon, MinusSignIcon } from "@hugeicons-pro/core-stroke-rounded";
 import { X, Shell, Waves, Tally4, Feather } from "lucide-react";
