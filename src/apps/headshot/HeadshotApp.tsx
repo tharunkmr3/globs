@@ -636,7 +636,7 @@ export default function HeadshotApp() {
                 ) : (
                   <>
                     {isGenerating && (
-                      <div className="group relative flex aspect-square w-full max-w-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20">
+                      <div className="group relative flex aspect-square w-full max-w-[191px] max-h-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20">
                         <Loader4 />
                         <div className="absolute inset-x-0 bottom-3 flex justify-center text-xs font-medium text-emerald-300">
                           Generating…
@@ -651,7 +651,7 @@ export default function HeadshotApp() {
                           key={`${image}-${actualIndex}`}
                           transition={{ duration: 0.3, ease: "easeInOut" }}
                         >
-                          <div className="group relative flex aspect-square w-full max-w-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20 transition">
+                          <div className="group relative flex aspect-square w-full max-w-[191px] max-h-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20 transition">
                             <MorphingDialogTrigger className="absolute inset-0 h-full w-full cursor-zoom-in">
                               <MorphingDialogImage
                                 src={image}
@@ -765,7 +765,7 @@ export default function HeadshotApp() {
                 {/* Source */}
                 <div className="space-y-2 px-4">
                   <div className="flex items-center justify-between">
-                    <div className="text-sm font-medium text-slate-100">Source</div>
+                    <div className="text-sm font-medium text-slate-100">Source Image</div>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <button
@@ -1129,7 +1129,7 @@ export default function HeadshotApp() {
                     <div className="space-y-3 px-4">
                       <div className="flex items-center justify-between">
                         <label htmlFor="custom-toggle" className="text-sm font-medium text-slate-100 cursor-pointer">
-                          Custom
+                          Custom Prompt
                         </label>
                         <Switch
                           id="custom-toggle"

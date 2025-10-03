@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, type Dispatch, type SetStateAction } from "react";
+import { type Dispatch, type SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import ColorStopsSlider from "@/components/ColorStopsSlider";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { GlobSettings } from "@/lib/glob";
-import { BASE_RESOLUTION, RESOLUTION_OPTIONS } from "@/lib/glob";
+import { BASE_RESOLUTION } from "@/lib/glob";
 import { Circle, RectangleHorizontal, Type as TypeIcon } from "lucide-react";
 
 type ControlsPanelProps = {
