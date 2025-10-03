@@ -8,12 +8,28 @@ const Loader = () => {
         <div className="cell d-0" />
         <div className="cell d-1" />
         <div className="cell d-2" />
-        <div className="cell d-1" />
-        <div className="cell d-2" />
-        <div className="cell d-2" />
-        <div className="cell d-3" />
         <div className="cell d-3" />
         <div className="cell d-4" />
+        <div className="cell d-1" />
+        <div className="cell d-2" />
+        <div className="cell d-3" />
+        <div className="cell d-4" />
+        <div className="cell d-5" />
+        <div className="cell d-2" />
+        <div className="cell d-3" />
+        <div className="cell d-4" />
+        <div className="cell d-5" />
+        <div className="cell d-6" />
+        <div className="cell d-3" />
+        <div className="cell d-4" />
+        <div className="cell d-5" />
+        <div className="cell d-6" />
+        <div className="cell d-7" />
+        <div className="cell d-4" />
+        <div className="cell d-5" />
+        <div className="cell d-6" />
+        <div className="cell d-7" />
+        <div className="cell d-8" />
       </div>
     </StyledWrapper>
   );
@@ -21,9 +37,9 @@ const Loader = () => {
 
 const StyledWrapper = styled.div`
   .loader {
-    --cell-size: 52px;
-    --cell-spacing: 1px;
-    --cells: 3;
+    --cell-size: 32px;
+    --cell-spacing: 2px;
+    --cells: 5;
     --total-size: calc(var(--cells) * (var(--cell-size) + 2 * var(--cell-spacing)));
     display: flex;
     flex-wrap: wrap;
@@ -40,56 +56,140 @@ const StyledWrapper = styled.div`
     animation: 1.5s ripple ease infinite;
   }
 
+  .cell.d-0 {
+    animation-delay: 0ms;
+  }
+
   .cell.d-1 {
-    animation-delay: 100ms;
+    animation-delay: 50ms;
   }
 
   .cell.d-2 {
-    animation-delay: 200ms;
+    animation-delay: 100ms;
   }
 
   .cell.d-3 {
-    animation-delay: 300ms;
+    animation-delay: 150ms;
   }
 
   .cell.d-4 {
+    animation-delay: 200ms;
+  }
+
+  .cell.d-5 {
+    animation-delay: 250ms;
+  }
+
+  .cell.d-6 {
+    animation-delay: 300ms;
+  }
+
+  .cell.d-7 {
+    animation-delay: 350ms;
+  }
+
+  .cell.d-8 {
     animation-delay: 400ms;
   }
 
   .cell:nth-child(1) {
-    --cell-color: #00FF87;
+    --cell-color: #ffffff;
   }
 
   .cell:nth-child(2) {
-    --cell-color: #0CFD95;
+    --cell-color: #e5e5e5;
   }
 
   .cell:nth-child(3) {
-    --cell-color: #17FBA2;
+    --cell-color: #d4d4d4;
   }
 
   .cell:nth-child(4) {
-    --cell-color: #23F9B2;
+    --cell-color: #c2c2c2;
   }
 
   .cell:nth-child(5) {
-    --cell-color: #30F7C3;
+    --cell-color: #b0b0b0;
   }
 
   .cell:nth-child(6) {
-    --cell-color: #3DF5D4;
+    --cell-color: #e5e5e5;
   }
 
   .cell:nth-child(7) {
-    --cell-color: #45F4DE;
+    --cell-color: #d4d4d4;
   }
 
   .cell:nth-child(8) {
-    --cell-color: #53F1F0;
+    --cell-color: #c2c2c2;
   }
 
   .cell:nth-child(9) {
-    --cell-color: #60EFFF;
+    --cell-color: #b0b0b0;
+  }
+
+  .cell:nth-child(10) {
+    --cell-color: #9e9e9e;
+  }
+
+  .cell:nth-child(11) {
+    --cell-color: #d4d4d4;
+  }
+
+  .cell:nth-child(12) {
+    --cell-color: #c2c2c2;
+  }
+
+  .cell:nth-child(13) {
+    --cell-color: #b0b0b0;
+  }
+
+  .cell:nth-child(14) {
+    --cell-color: #9e9e9e;
+  }
+
+  .cell:nth-child(15) {
+    --cell-color: #8c8c8c;
+  }
+
+  .cell:nth-child(16) {
+    --cell-color: #c2c2c2;
+  }
+
+  .cell:nth-child(17) {
+    --cell-color: #b0b0b0;
+  }
+
+  .cell:nth-child(18) {
+    --cell-color: #9e9e9e;
+  }
+
+  .cell:nth-child(19) {
+    --cell-color: #8c8c8c;
+  }
+
+  .cell:nth-child(20) {
+    --cell-color: #7a7a7a;
+  }
+
+  .cell:nth-child(21) {
+    --cell-color: #b0b0b0;
+  }
+
+  .cell:nth-child(22) {
+    --cell-color: #9e9e9e;
+  }
+
+  .cell:nth-child(23) {
+    --cell-color: #8c8c8c;
+  }
+
+  .cell:nth-child(24) {
+    --cell-color: #7a7a7a;
+  }
+
+  .cell:nth-child(25) {
+    --cell-color: #686868;
   }
 
   /*Animation*/

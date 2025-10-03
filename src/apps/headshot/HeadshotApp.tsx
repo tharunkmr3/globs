@@ -199,12 +199,16 @@ type SourceImage = {
   id: string;
 };
 
+type ModelProvider = "gemini" | "qwen";
+
 export default function HeadshotApp() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sourceImages, setSourceImages] = useState<SourceImage[]>([]);
   const [results, setResults] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  // Model provider is set to gemini by default (UI hidden)
+  const modelProvider: ModelProvider = "gemini";
   const [hairCustomization, setHairCustomization] = useState<HairCustomization>({
     style: "none",
     length: "none",
@@ -382,8 +386,10 @@ export default function HeadshotApp() {
       files: File[],
       {
         prompt,
+        provider,
       }: {
         prompt: string;
+        provider: ModelProvider;
       },
     ) => {
       const formData = new FormData();
@@ -395,9 +401,11 @@ export default function HeadshotApp() {
       
       formData.append("imageCount", files.length.toString());
       formData.append("prompt", prompt);
+      formData.append("provider", provider);
 
       // Log the prompt being sent for debugging
       console.log("🎨 Generated Prompt:", prompt);
+      console.log("🤖 Model Provider:", provider);
       console.log("📸 Sending image count:", files.length);
 
       setIsGenerating(true);
@@ -490,8 +498,9 @@ export default function HeadshotApp() {
     const files = sourceImages.map((img) => img.file);
     await requestHeadshot(files, {
       prompt: buildPrompt(),
+      provider: modelProvider,
     });
-  }, [buildPrompt, requestHeadshot, sourceImages]);
+  }, [buildPrompt, requestHeadshot, sourceImages, modelProvider]);
 
   const resolveImageToFile = useCallback(async (image: string) => {
     if (image.startsWith("data:")) {
@@ -523,6 +532,7 @@ export default function HeadshotApp() {
         const file = await resolveImageToFile(image);
         await requestHeadshot([file], {
           prompt: buildPrompt(),
+          provider: modelProvider,
         });
       } catch (variantError) {
         const message =
@@ -532,7 +542,7 @@ export default function HeadshotApp() {
         showErrorToast(message);
       }
     },
-    [buildPrompt, isGenerating, requestHeadshot, resolveImageToFile],
+    [buildPrompt, isGenerating, requestHeadshot, resolveImageToFile, modelProvider],
   );
 
   const handleDownloadImage = useCallback(
@@ -638,9 +648,6 @@ export default function HeadshotApp() {
                     {isGenerating && (
                       <div className="group relative flex aspect-square w-full max-w-[191px] max-h-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20">
                         <Loader4 />
-                        <div className="absolute inset-x-0 bottom-3 flex justify-center text-xs font-medium text-emerald-300">
-                          Generating…
-                        </div>
                       </div>
                     )}
                     {results.slice().reverse().map((image, index) => {
