@@ -1,16 +1,20 @@
 "use client";
 
-import { ExternalLink, MessageSquare } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 
+import { apps, getDefaultApp } from "@/apps/registry";
 import AppSwitcherModal from "./AppSwitcherModal";
-import FeedbackSheet from "./FeedbackSheet";
 
 export default function AppHeader() {
-  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
-  const feedbackBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pathname = usePathname();
+
+  // Extract app slug from pathname and find app details
+  const appSlug = pathname?.split('/')[1] || '';
+  const currentApp = apps.find(app => app.slug === appSlug) || (pathname === '/' ? getDefaultApp() : undefined);
 
   return (
     <header className="w-full">
@@ -18,7 +22,7 @@ export default function AppHeader() {
         <button
           type="button"
           onClick={() => setIsSwitcherOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full border border-transparent px-2 py-1 text-left text-white transition hover:border-white/20 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400/60"
+          className="inline-flex items-center gap-2 rounded-full border border-transparent px-2 py-1 text-left text-white transition hover:border-white/20 hover:bg-white/5 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-emerald-400/60"
           aria-haspopup="dialog"
           aria-expanded={isSwitcherOpen}
           aria-label="Open app switcher"
@@ -31,42 +35,14 @@ export default function AppHeader() {
             priority
             className="h-7 w-auto"
           />
+          <ChevronDown className="size-4 text-slate-400" />
         </button>
 
-        {/* Designer credit toast */}
-        <div className="whitespace-nowrap rounded-full border border-white/10 bg-black px-3 py-1 text-xs text-slate-200 shadow-lg">
-          Designed and developed by{" "}
-          <a
-            href="https://www.tharunjosh.co"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-slate-100 hover:text-emerald-300"
-          >
-            Tharun Josh <ExternalLink className="size-3" />
-          </a>
-        </div>
-
-        {/* Feedback popover trigger + content */}
-        <div className="relative">
-          <button
-            ref={feedbackBtnRef}
-            type="button"
-            onClick={() => setIsFeedbackOpen((v) => !v)}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-100 shadow hover:bg-white/10 focus-visible:outline-emerald-400/60"
-            aria-expanded={isFeedbackOpen}
-            aria-haspopup="dialog"
-            aria-label="Send feedback"
-          >
-            <MessageSquare className="size-3.5" />
-            Send feedback
-          </button>
-          {/* Popover content anchored to the trigger */}
-          <FeedbackSheet
-            open={isFeedbackOpen}
-            onClose={() => setIsFeedbackOpen(false)}
-            anchorRef={feedbackBtnRef}
-          />
-        </div>
+        {currentApp && (
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-sm text-slate-400 title-case">
+            {currentApp.name}
+          </div>
+        )}
       </div>
 
       <AppSwitcherModal open={isSwitcherOpen} onClose={() => setIsSwitcherOpen(false)} />

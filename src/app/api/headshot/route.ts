@@ -40,10 +40,19 @@ const extractImageFromResponse = (payload: GenerateContentResponse): ExtractedIm
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
-    const image = formData.get("image");
+    const imageCount = parseInt(formData.get("imageCount") as string) || 1;
+    
+    // Collect all images
+    const images: File[] = [];
+    for (let i = 0; i < imageCount; i++) {
+      const image = formData.get(`image${i}`);
+      if (isFile(image)) {
+        images.push(image);
+      }
+    }
 
-    if (!isFile(image)) {
-      return NextResponse.json({ error: "Missing image upload. Attach a file under the `image` field." }, { status: 400 });
+    if (images.length === 0) {
+      return NextResponse.json({ error: "Missing image upload. Attach at least one file." }, { status: 400 });
     }
 
     const apiKey = process.env.GEMINI_API_KEY ?? process.env.NANOBANANA_API_KEY;
@@ -68,15 +77,26 @@ export async function POST(request: NextRequest) {
         : { apiKey },
     );
 
-    const bytes = await image.arrayBuffer();
-    const base64 = Buffer.from(bytes).toString("base64");
-    const mimeType = image.type || "image/jpeg";
+    // Process all images
+    const imageParts = await Promise.all(
+      images.map(async (image) => {
+        const bytes = await image.arrayBuffer();
+        const base64 = Buffer.from(bytes).toString("base64");
+        const mimeType = image.type || "image/jpeg";
+        return {
+          inlineData: {
+            mimeType,
+            data: base64,
+          },
+        };
+      })
+    );
 
     const prompt =
       (formData.get("prompt") && typeof formData.get("prompt") === "string"
         ? (formData.get("prompt") as string)
         : null) ??
-      "Retouch this portrait into a polished, studio-quality professional headshot. Clean up lighting, even out skin tone, and subtly enhance attire while keeping identity intact.";
+      "Retouch this portrait into a polished, headshot. Clean up lighting, even out skin tone, and subtly enhance attire while keeping identity intact.";
 
     const response = await ai.models.generateContent({
       model,
@@ -85,12 +105,7 @@ export async function POST(request: NextRequest) {
           role: "user",
           parts: [
             { text: prompt },
-            {
-              inlineData: {
-                mimeType,
-                data: base64,
-              },
-            },
+            ...imageParts,
           ],
         },
       ],

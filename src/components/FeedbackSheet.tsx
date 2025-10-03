@@ -39,8 +39,8 @@ export default function FeedbackSheet({ open, onClose, anchorRef }: FeedbackShee
   return (
     <div
       aria-hidden={!open}
-      className={`absolute right-0 top-full z-50 mt-2 w-[320px] text-[13px] text-slate-200 transition duration-200 ${
-        open ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2 pointer-events-none"
+      className={`absolute right-0 bottom-full z-50 mb-2 w-[320px] text-[13px] text-slate-200 transition duration-200 ${
+        open ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"
       }`}
     >
       <div

@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import React, { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import AppHeader from "@/components/AppHeader";
+import { HugeiconsIcon } from '@hugeicons/react'
+import { AiIdeaIcon, AiImageIcon, Camera02Icon, ColorsIcon, HairDryerIcon, MinusSignIcon, Suit01Icon, TShirtIcon } from '@hugeicons-pro/core-stroke-rounded'
 import {
   MorphingDialog,
   MorphingDialogClose,
@@ -11,12 +13,14 @@ import {
   MorphingDialogTrigger,
 } from "@/components/motion-primitives/morphing-dialog";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Switch } from "@/components/ui/switch";
 import Loader4 from "@/components/ui/loader-4";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Download, ImageIcon, LoaderPinwheel, Palette, RefreshCw, Scissors, Shirt, Sparkles, Trash2, UploadCloud, Wand2, X } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Download, LoaderPinwheel, X, RefreshCw, Shell, Waves, Tally4, Feather, Plus, Replace } from "lucide-react";
 import { toast } from "sonner";
+import type { HairCustomization } from "@/components/HairCustomizationPopover";
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/heic", "image/heif", "image/webp"];
 const MAX_UPLOAD_MB = 15;
@@ -30,26 +34,96 @@ type HeicConverter = (options: { blob: Blob; toType: string; quality?: number })
 const HEADSHOT_PROMPT_BASE =
   "Retouch this portrait into a polished, studio-quality 1:1 professional headshot. Center the subject, balance the lighting, keep the expression natural, and return a square composition ready for business profiles.";
 
-const VARIANT_PROMPTS = {
-  changeHair:
-    "Refine the hair with a clean, camera-ready style that looks professionally groomed and suits a corporate setting.",
-  changeClothing: "Swap the outfit for a tailored blazer or business-appropriate attire with neutral colors and crisp details.",
-  changeBackground: "Replace the background with a softly lit, neutral studio backdrop that keeps focus on the subject.",
-  touchUp: "Perform subtle touch ups to smooth skin, reduce blemishes, and enhance overall polish without losing realism.",
-} as const;
+type HairStyleOption = {
+  value: HairCustomization["style"];
+  icon: typeof MinusSignIcon | typeof Feather;
+  label?: string;
+  tooltip?: string;
+};
 
-type VariantModifier = keyof typeof VARIANT_PROMPTS;
-
-const VARIANT_OPTIONS: Array<{
-  key: VariantModifier;
-  label: string;
+type HairFlowOption = {
+  value: HairCustomization["flow"];
+  icon: (props: { className?: string }) => React.ReactNode;
   tooltip: string;
-  Icon: LucideIcon;
-}> = [
-  { key: "changeHair", label: "Change hair", tooltip: "Change hair", Icon: Scissors },
-  { key: "changeClothing", label: "Change clothing", tooltip: "Change clothing", Icon: Shirt },
-  { key: "changeBackground", label: "Change background", tooltip: "Change background", Icon: Palette },
-  { key: "touchUp", label: "Touch up", tooltip: "Touch up", Icon: Sparkles },
+};
+
+type HairLengthOption = {
+  value: HairCustomization["length"];
+  label?: string;
+  icon?: (props: { className?: string }) => React.ReactNode;
+  tooltip: string;
+};
+
+type ClothingOptionValue = "none" | "professional" | "casual" | "creative";
+type BackgroundOptionValue = "studio" | "bold" | "image";
+type ImageLocationValue = "outdoor" | "indoor" | "random";
+
+type ClothingOption = {
+  value: ClothingOptionValue;
+  icon: typeof MinusSignIcon;
+  tooltip: string;
+};
+
+type BackgroundOption = {
+  value: BackgroundOptionValue;
+  icon: typeof MinusSignIcon;
+  tooltip: string;
+};
+
+const HAIR_STYLE_OPTIONS: HairStyleOption[] = [
+  { value: "none", icon: MinusSignIcon, tooltip: "Unchanged" },
+  { value: "natural", icon: Feather, label: "Natural", tooltip: "Natural" },
+  { value: "professional", icon: HairDryerIcon, label: "Combed", tooltip: "Combed" },
+  { value: "creative", icon: AiIdeaIcon, label: "Creative", tooltip: "Creative" },
+];
+
+const HAIR_FLOW_OPTIONS: HairFlowOption[] = [
+  {
+    value: "none",
+    icon: ({ className }) => <HugeiconsIcon icon={MinusSignIcon} className={className} />,
+    tooltip: "Unchanged",
+  },
+  {
+    value: "curly",
+    icon: ({ className }) => <Shell className={className} />,
+    tooltip: "Curly",
+  },
+  {
+    value: "wavy",
+    icon: ({ className }) => <Waves className={className} />,
+    tooltip: "Wavy",
+  },
+  {
+    value: "straight",
+    icon: ({ className }) => <Tally4 className={className} />,
+    tooltip: "Straight",
+  },
+];
+
+const HAIR_LENGTH_OPTIONS: HairLengthOption[] = [
+  { value: "none", icon: ({ className }) => <HugeiconsIcon icon={MinusSignIcon} className={className} />, tooltip: "Unchanged" },
+  { value: "short", label: "S", tooltip: "Short" },
+  { value: "medium", label: "M", tooltip: "Medium" },
+  { value: "long", label: "L", tooltip: "Long" },
+];
+
+const CLOTHING_OPTIONS: ClothingOption[] = [
+  { value: "none", icon: MinusSignIcon, tooltip: "Unchanged" },
+  { value: "professional", icon: Suit01Icon, tooltip: "Professional" },
+  { value: "casual", icon: TShirtIcon, tooltip: "Casual" },
+  { value: "creative", icon: AiIdeaIcon, tooltip: "Creative" },
+];
+
+const BACKGROUND_OPTIONS: BackgroundOption[] = [
+  { value: "studio", icon: Camera02Icon, tooltip: "Studio" },
+  { value: "bold", icon: ColorsIcon, tooltip: "Bold Colors" },
+  { value: "image", icon: AiImageIcon, tooltip: "Image" },
+];
+
+const IMAGE_LOCATION_OPTIONS: Array<{ value: ImageLocationValue; label: string }> = [
+  { value: "outdoor", label: "Outdoor" },
+  { value: "indoor", label: "Indoor" },
+  { value: "random", label: "Random" },
 ];
 
 function isProbablyImage(value: unknown): value is string {
@@ -113,59 +187,128 @@ const trimToastMessage = (message: string) => {
 const showErrorToast = (message: string) => {
   const short = trimToastMessage(message);
   toast.error(short, {
+    position: "bottom-center",
     className:
-      "!flex !items-center !justify-between !gap-3 !rounded-md !border !border-red-400/60 !bg-red-600/95 !text-white !px-3.5 !py-2 !shadow-lg",
+      "!flex !items-center !justify-between !gap-3 !rounded-md !border !border-red-400/60 !bg-red-600/95 !text-white !px-3.5 !py-2 !shadow-lg !mb-24",
   });
 };
 
-const showSuccessToast = (message: string) => {
-  const short = trimToastMessage(message);
-  toast.success(short, {
-    className:
-      "!flex !items-center !justify-between !gap-3 !rounded-md !border !border-emerald-300/60 !bg-emerald-500/95 !text-emerald-950 !px-3.5 !py-2",
-  });
-};
-
-const showInfoToast = (message: string) => {
-  const short = trimToastMessage(message);
-  toast.message(short, {
-    className:
-      "!flex !items-center !justify-between !gap-3 !rounded-md !border !border-white/12 !bg-[#16161d]/95 !text-white !px-3.5 !py-2",
-  });
+type SourceImage = {
+  file: File;
+  preview: string;
+  id: string;
 };
 
 export default function HeadshotApp() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [sourceFile, setSourceFile] = useState<File | null>(null);
-  const [sourcePreview, setSourcePreview] = useState<string | null>(null);
+  const [sourceImages, setSourceImages] = useState<SourceImage[]>([]);
   const [results, setResults] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [modifierSelections, setModifierSelections] = useState<Record<VariantModifier, boolean>>({
-    changeHair: false,
-    changeClothing: false,
-    changeBackground: false,
-    touchUp: false,
+  const [hairCustomization, setHairCustomization] = useState<HairCustomization>({
+    style: "none",
+    length: "none",
+    flow: "none",
   });
-
-  const toggleModifier = useCallback((key: VariantModifier) => {
-    setModifierSelections((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
-  }, []);
+  const [clothingSelection, setClothingSelection] = useState("none");
+  const [clothingDescription, setClothingDescription] = useState("");
+  const [backgroundSelection, setBackgroundSelection] = useState<BackgroundOptionValue>("studio");
+  const [imageLocation, setImageLocation] = useState<ImageLocationValue>("random");
+  const [lightMakeup, setLightMakeup] = useState(false);
+  const [adjustLighting, setAdjustLighting] = useState(false);
+  const [customEnabled, setCustomEnabled] = useState(false);
+  const [customPrompt, setCustomPrompt] = useState("");
 
   const buildPrompt = useCallback(() => {
-    const activeInstructions = Object.entries(modifierSelections)
-      .filter(([, isActive]) => isActive)
-      .map(([key]) => VARIANT_PROMPTS[key as VariantModifier]);
+    let prompt = HEADSHOT_PROMPT_BASE;
+    const modifiers: string[] = [];
 
-    if (activeInstructions.length === 0) {
-      return HEADSHOT_PROMPT_BASE;
+    // Hair modifications
+    if (hairCustomization.style !== "none") {
+      const styleMap: Record<string, string> = {
+        natural: "natural, effortless",
+        professional: "professionally styled and combed",
+        creative: "creative and artistic",
+      };
+      modifiers.push(`Hair should be ${styleMap[hairCustomization.style]}`);
     }
 
-    return `${HEADSHOT_PROMPT_BASE} ${activeInstructions.join(" ")}`;
-  }, [modifierSelections]);
+    if (hairCustomization.flow !== "none") {
+      const flowMap: Record<string, string> = {
+        curly: "with curly texture",
+        wavy: "with wavy flow",
+        straight: "straight and sleek",
+      };
+      modifiers.push(`Hair ${flowMap[hairCustomization.flow]}`);
+    }
+
+    if (hairCustomization.length !== "none") {
+      const lengthMap: Record<string, string> = {
+        short: "short length",
+        medium: "medium length",
+        long: "long length",
+      };
+      modifiers.push(`Hair ${lengthMap[hairCustomization.length]}`);
+    }
+
+    // Clothing modifications
+    if (clothingSelection !== "none") {
+      if (clothingSelection === "professional") {
+        const desc = clothingDescription.trim() || "professional business attire";
+        modifiers.push(`Wearing ${desc}`);
+      } else if (clothingSelection === "casual") {
+        const desc = clothingDescription.trim() || "casual attire";
+        modifiers.push(`Wearing ${desc}`);
+      } else if (clothingSelection === "creative") {
+        modifiers.push(`Wearing creative, artistic attire`);
+      }
+    }
+
+    // Background modifications
+    if (backgroundSelection === "studio") {
+      modifiers.push(`Professional studio background`);
+    } else if (backgroundSelection === "bold") {
+      modifiers.push(`Bold, vibrant colored background`);
+    } else if (backgroundSelection === "image") {
+      const locationMap: Record<ImageLocationValue, string> = {
+        outdoor: "outdoor setting",
+        indoor: "indoor setting",
+        random: "natural setting",
+      };
+      modifiers.push(`Background: ${locationMap[imageLocation]}`);
+    }
+
+    // Face modifications
+    if (lightMakeup) {
+      modifiers.push(`Apply subtle, natural makeup enhancement`);
+    }
+
+    if (adjustLighting) {
+      modifiers.push(`Adjust and optimize lighting for flattering appearance`);
+    }
+
+    // Combine base prompt with modifiers
+    if (modifiers.length > 0) {
+      prompt = `${prompt} ${modifiers.join(". ")}.`;
+    }
+
+    // Add custom prompt if enabled
+    if (customEnabled && customPrompt.trim()) {
+      prompt = `${prompt} ${customPrompt.trim()}`;
+    }
+
+    return prompt;
+  }, [
+    hairCustomization,
+    clothingSelection,
+    clothingDescription,
+    backgroundSelection,
+    imageLocation,
+    lightMakeup,
+    adjustLighting,
+    customEnabled,
+    customPrompt,
+  ]);
 
   const triggerFileDialog = useCallback(() => {
     fileInputRef.current?.click();
@@ -177,22 +320,9 @@ export default function HeadshotApp() {
     }
   }, []);
 
-  const resetState = useCallback(() => {
-    setSourceFile(null);
-    setResults([]);
-    setSourcePreview((prev) => {
-      revokePreview(prev);
-      return null;
-    });
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-    showInfoToast("Session cleared");
-  }, [revokePreview]);
-
   const handleFileChange = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0] ?? null;
+      const file = event.target.files?.[0];
       if (!file) return;
 
       if (!ACCEPTED_TYPES.includes(file.type)) {
@@ -224,38 +354,53 @@ export default function HeadshotApp() {
         }
       }
 
-      revokePreview(sourcePreview);
+      // Revoke previous preview URL if exists
+      if (sourceImages.length > 0) {
+        revokePreview(sourceImages[0].preview);
+      }
 
       const previewUrl = URL.createObjectURL(preparedFile);
-      setSourceFile(preparedFile);
-      setSourcePreview(previewUrl);
-      setResults([]);
-      showSuccessToast("Photo uploaded");
+      const newImage: SourceImage = {
+        file: preparedFile,
+        preview: previewUrl,
+        id: `${Date.now()}-${Math.random()}`,
+      };
+
+      // Replace existing image with new one
+      setSourceImages([newImage]);
+
+      // Reset the input so the same file can be selected again
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     },
-    [revokePreview, sourcePreview],
+    [revokePreview, sourceImages],
   );
 
   const requestHeadshot = useCallback(
     async (
-      file: File,
+      files: File[],
       {
-        startToast,
-        successToast,
         prompt,
       }: {
-        startToast?: string;
-        successToast: string;
         prompt: string;
       },
     ) => {
       const formData = new FormData();
-      formData.append("image", file);
+      
+      // Append all images
+      files.forEach((file, index) => {
+        formData.append(`image${index}`, file);
+      });
+      
+      formData.append("imageCount", files.length.toString());
       formData.append("prompt", prompt);
 
+      // Log the prompt being sent for debugging
+      console.log("🎨 Generated Prompt:", prompt);
+      console.log("📸 Sending image count:", files.length);
+
       setIsGenerating(true);
-      if (startToast) {
-        showInfoToast(startToast);
-      }
 
       try {
         const response = await fetch("/api/headshot", {
@@ -309,7 +454,6 @@ export default function HeadshotApp() {
         }
 
         setResults((prev) => [...prev, candidate]);
-        showSuccessToast(successToast);
       } catch (generationError) {
         const message =
           generationError instanceof Error
@@ -323,18 +467,31 @@ export default function HeadshotApp() {
     [],
   );
 
+  const removeSourceImage = useCallback(
+    (id: string) => {
+      setSourceImages((prev) => {
+        const imageToRemove = prev.find((img) => img.id === id);
+        if (imageToRemove) {
+          revokePreview(imageToRemove.preview);
+        }
+        return prev.filter((img) => img.id !== id);
+      });
+    },
+    [revokePreview],
+  );
+
   const handleGenerateFromSource = useCallback(async () => {
-    if (!sourceFile) {
+    if (sourceImages.length === 0) {
       showErrorToast("Upload a photo first.");
       return;
     }
 
-    await requestHeadshot(sourceFile, {
-      startToast: "Generating headshot",
-      successToast: "Headshot ready",
+    // Generate from all uploaded images
+    const files = sourceImages.map((img) => img.file);
+    await requestHeadshot(files, {
       prompt: buildPrompt(),
     });
-  }, [buildPrompt, requestHeadshot, sourceFile]);
+  }, [buildPrompt, requestHeadshot, sourceImages]);
 
   const resolveImageToFile = useCallback(async (image: string) => {
     if (image.startsWith("data:")) {
@@ -364,9 +521,7 @@ export default function HeadshotApp() {
       if (isGenerating) return;
       try {
         const file = await resolveImageToFile(image);
-        await requestHeadshot(file, {
-          startToast: "Remixing headshot",
-          successToast: "Variant ready",
+        await requestHeadshot([file], {
           prompt: buildPrompt(),
         });
       } catch (variantError) {
@@ -407,7 +562,6 @@ export default function HeadshotApp() {
         anchor.rel = "noopener";
         anchor.click();
         URL.revokeObjectURL(blobUrl);
-        showSuccessToast("Download ready");
       } catch (downloadError) {
         const message =
           downloadError instanceof Error ? downloadError.message : "Download failed. Try saving from the preview.";
@@ -456,129 +610,210 @@ export default function HeadshotApp() {
             onChange={handleFileChange}
           />
 
-          <div className="flex-1 flex flex-col overflow-y-auto">
+          <div className="flex-1 flex flex-col overflow-hidden">
           <AppHeader />
-            <div className="flex flex-col gap-8 flex-1 w-full max-w-5xl mx-auto py-10">
-              
-            <div className="flex flex-1 flex-wrap content-end justify-end gap-px">
-              {showEmptyState ? (
-                <div className="flex w-full flex-col h-full items-center justify-center gap-3 rounded-xl px-6 py-12 text-center">
-                  <ImageIcon className="size-10 text-slate-500" />
-                  <div className="space-y-1 text-sm text-slate-400">
-                    <p>Upload a photo to generate your first headshot.</p>
-                    <p className="text-xs text-slate-500">Use the upload button or press N.</p>
+            <div className="flex flex-col gap-4 flex-1 w-full mx-auto p-4 justify-center items-center pb-12">
+              <div className="flex flex-wrap gap-px justify-center w-full flex-1 overflow-y-auto">
+                {showEmptyState ? (
+                  <div
+                    onClick={triggerFileDialog}
+                    className="flex w-full flex-col h-full items-center justify-center gap-4 rounded-xl px-6 py-12 text-center cursor-pointer"
+                  >
+                    <div className="space-y-2">
+                      <div className="text-4xl font-bold">
+                        <span className="bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent bg-[length:200%_auto] animate-gradient">Press </span>
+                        <span className="bg-white/20 rounded-md">
+                        <kbd className="px-2 py-1.5 rounded bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent bg-[length:200%_auto] animate-gradient font-mono">
+                          {sourceImages.length > 0 ? "Space" : "N"}
+                        </kbd>
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-400">
+                        {sourceImages.length > 0 ? "to generate a headshot" : "and upload your image to generate a professional headshot"}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <>
-                  {results.map((image, index) => {
-                    const meta = describeImage(image, `Variant ${index + 1}`);
-                    return (
-                      <MorphingDialog
-                        key={`${image}-${index}`}
-                        transition={{ duration: 0.3, ease: "easeInOut" }}
-                      >
-                        <div className="group relative flex aspect-square w-full max-w-[255px] items-center justify-center overflow-hidden border border-white/10 bg-black/20 transition hover:border-emerald-300/60">
-                          <MorphingDialogTrigger className="absolute inset-0 h-full w-full cursor-zoom-in">
-                            <MorphingDialogImage
-                              src={image}
-                              alt="Generated headshot"
-                              className="h-full w-full object-cover object-center"
-                            />
-                          </MorphingDialogTrigger>
-                          <div className="pointer-events-none absolute inset-0 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100" />
-                          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between px-3 py-2 opacity-0 transition-opacity group-hover:opacity-100">
-                            <div className="flex justify-end gap-2">
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <button
-                                    type="button"
-                                    onClick={(event) => {
-                                      event.preventDefault();
-                                      event.stopPropagation();
-                                      handleVariantFromImage(image);
-                                    }}
-                                    disabled={isGenerating}
-                                    className="pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/40 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                                  >
-                                    <RefreshCw className="size-4" />
-                                  </button>
-                                </TooltipTrigger>
-                                <TooltipContent side="top" className="border-white/20 bg-black/80 text-xs text-slate-100">
-                                  New variant from image
-                                </TooltipContent>
-                              </Tooltip>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <button
-                                    type="button"
-                                    onClick={(event) => {
-                                      event.preventDefault();
-                                      event.stopPropagation();
-                                      handleDownloadImage(image);
-                                    }}
-                                    disabled={isDownloading}
-                                    className="pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/40 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                                  >
-                                    <Download className="size-4" />
-                                  </button>
-                                </TooltipTrigger>
-                                <TooltipContent side="top" className="border-white/20 bg-black/80 text-xs text-slate-100">
-                                  Download
-                                </TooltipContent>
-                              </Tooltip>
-                            </div>
-                            <div className="pointer-events-none flex flex-col text-[11px] text-slate-200">
-                              <span className="font-medium text-white">{meta.name}</span>
-                              <span>{meta.size}</span>
+                ) : (
+                  <>
+                    {isGenerating && (
+                      <div className="group relative flex aspect-square w-full max-w-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20">
+                        <Loader4 />
+                        <div className="absolute inset-x-0 bottom-3 flex justify-center text-xs font-medium text-emerald-300">
+                          Generating…
+                        </div>
+                      </div>
+                    )}
+                    {results.slice().reverse().map((image, index) => {
+                      const actualIndex = results.length - 1 - index;
+                      const meta = describeImage(image, `Variant ${actualIndex + 1}`);
+                      return (
+                        <MorphingDialog
+                          key={`${image}-${actualIndex}`}
+                          transition={{ duration: 0.3, ease: "easeInOut" }}
+                        >
+                          <div className="group relative flex aspect-square w-full max-w-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20 transition">
+                            <MorphingDialogTrigger className="absolute inset-0 h-full w-full cursor-zoom-in">
+                              <MorphingDialogImage
+                                src={image}
+                                alt="Generated headshot"
+                                className="h-full w-full object-cover object-center"
+                              />
+                            </MorphingDialogTrigger>
+                            <div className="pointer-events-none absolute inset-0 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100" />
+                            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between px-3 py-2 opacity-0 transition-opacity group-hover:opacity-100">
+                              <div className="flex justify-end gap-2">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      type="button"
+                                      onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        handleVariantFromImage(image);
+                                      }}
+                                      disabled={isGenerating}
+                                      className="pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/40 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      <RefreshCw className="size-4" />
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                    New variant from image
+                                  </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      type="button"
+                                      onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        handleDownloadImage(image);
+                                      }}
+                                      disabled={isDownloading}
+                                      className="pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/40 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      <Download className="size-4" />
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                    Download
+                                  </TooltipContent>
+                                </Tooltip>
+                              </div>
+                              <div className="pointer-events-none flex flex-col text-[11px] text-slate-200">
+                                <span className="font-medium text-white">{meta.name}</span>
+                                <span>{meta.size}</span>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <MorphingDialogContainer>
-                          <MorphingDialogContent className="relative">
-                            <MorphingDialogImage
-                              src={image}
-                              alt="Generated headshot"
-                              className="h-auto w-full max-h-[85vh] object-contain"
-                            />
-                          </MorphingDialogContent>
-                          <MorphingDialogClose className="fixed right-6 top-6 h-fit w-fit rounded-full border border-white/30 bg-black/70 p-2 text-white transition hover:text-emerald-100">
-                            <X className="h-4 w-4" />
-                          </MorphingDialogClose>
-                        </MorphingDialogContainer>
-                      </MorphingDialog>
-                    );
-                  })}
-                  {isGenerating && (
-                    <div className="group relative flex aspect-square w-full max-w-[255px] items-center justify-center overflow-hidden border border-white/10 bg-black/20">
-                      <Loader4 />
-                      <div className="absolute inset-x-0 bottom-3 flex justify-center text-xs font-medium text-emerald-300">
-                        Generating…
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
+                          <MorphingDialogContainer>
+                            <MorphingDialogContent className="relative">
+                              <MorphingDialogImage
+                                src={image}
+                                alt="Generated headshot"
+                                className="h-auto w-full max-h-[85vh] object-contain"
+                              />
+                            </MorphingDialogContent>
+                            <MorphingDialogClose className="fixed right-6 top-6 h-fit w-fit rounded-full border border-white/30 bg-black/70 p-2 text-white transition hover:text-emerald-100">
+                              <X className="h-4 w-4" />
+                            </MorphingDialogClose>
+                          </MorphingDialogContainer>
+                        </MorphingDialog>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+              {sourceImages.length > 0 && results.length > 0 && <div className="w-full text-xs text-slate-400 text-center">
+                <p>Press <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-400 font-mono">Space</kbd> to generate. Images are not saved. <button onClick={async () => {
+                  for (const image of results) {
+                    await handleDownloadImage(image);
+                    await new Promise(resolve => setTimeout(resolve, 300));
+                  }
+                }} className="text-emerald-400 hover:text-emerald-300 underline cursor-pointer">Download all</button></p>
+              </div>}
+              
             </div>
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-full bg-white/10 p-4 pr-6">
-                <div className="flex items-center gap-4">
-                  {sourcePreview ? (
-                    <MorphingDialog transition={{ duration: 0.3, ease: "easeInOut" }}>
-                      <div className="group relative flex size-[50px] min-h-[50px] min-w-[50px] items-center justify-center overflow-hidden rounded-full border border-white/15 bg-black/25 text-slate-400 transition hover:border-emerald-300/60">
-                        <MorphingDialogTrigger className="absolute inset-0 h-full w-full rounded-full cursor-zoom-in">
+          </div>
+
+          {/* Right aside properties panel */}
+          <aside className="w-full border-l border-white/10 bg-[#0b0b11]/95 text-slate-400 lg:w-[280px]">
+            <div className="sticky top-0 flex h-screen flex-col">
+              {/* Sticky Header with Generate Button */}
+              <div className="sticky top-0 z-10 bg-[#0b0b11]/95 backdrop-blur">
+                <div className="flex items-center justify-between px-4 py-2">
+                  <div className="text-sm font-medium text-slate-400">Properties</div>
+                  <Button
+                    type="button"
+                    onClick={handleGenerateFromSource}
+                    disabled={sourceImages.length === 0 || isGenerating}
+                    size="sm"
+                    className="h-7 border border-emerald-400/60 bg-emerald-400/90 text-slate-900 hover:bg-emerald-300 rounded-sm text-xs px-3"
+                  >
+                    {isGenerating ? <LoaderPinwheel className="size-3 animate-spin" /> : ""}
+                    <span className={isGenerating ? "ml-1" : ""}>{isGenerating ? "Generating…" : "Generate"}</span>
+                  </Button>
+                </div>
+                <div className="h-[1px] bg-white/8 w-full" />
+              </div>
+
+              {/* Scrollable Content */}
+              <div className="flex-1 overflow-y-auto pb-12 pt-4 space-y-4">
+               
+
+                {/* Source */}
+                <div className="space-y-2 px-4">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-medium text-slate-100">Source</div>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={triggerFileDialog}
+                          className="inline-flex size-6 items-center justify-center rounded-md border border-white/15 bg-black/25 text-slate-300 transition hover:border-emerald-300/60 hover:text-emerald-100"
+                        >
+                          {sourceImages.length > 0 ? (
+                            <Replace className="size-4" />
+                          ) : (
+                            <Plus className="size-4" />
+                          )}
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                        {sourceImages.length > 0 ? "Replace image" : "Add image"}
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                  {sourceImages.length > 0 && (
+                    <MorphingDialog
+                      transition={{ duration: 0.3, ease: "easeInOut" }}
+                    >
+                      <div className="group relative aspect-square overflow-hidden rounded-md border border-white/10 bg-black/30">
+                        <MorphingDialogTrigger className="absolute inset-0 h-full w-full cursor-zoom-in">
                           <MorphingDialogImage
-                            src={sourcePreview}
-                            alt="Uploaded reference"
-                            className="h-full w-full rounded-full object-cover"
+                            src={sourceImages[0].preview}
+                            alt="Uploaded source"
+                            className="h-full w-full object-cover"
                           />
                         </MorphingDialogTrigger>
-                        <div className="pointer-events-none absolute inset-0 rounded-full bg-black/55 opacity-0 transition-opacity group-hover:opacity-100" />
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            removeSourceImage(sourceImages[0].id);
+                          }}
+                          className="pointer-events-auto absolute right-1 top-1 z-10 flex size-5 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition hover:bg-red-600 group-hover:opacity-100"
+                        >
+                          <X className="size-3" />
+                        </button>
                       </div>
                       <MorphingDialogContainer>
                         <MorphingDialogContent className="relative">
                           <MorphingDialogImage
-                            src={sourcePreview}
-                            alt="Uploaded reference"
+                            src={sourceImages[0].preview}
+                            alt="Uploaded source"
                             className="h-auto w-full max-h-[85vh] object-contain"
                           />
                         </MorphingDialogContent>
@@ -587,81 +822,335 @@ export default function HeadshotApp() {
                         </MorphingDialogClose>
                       </MorphingDialogContainer>
                     </MorphingDialog>
-                  ) : null}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                            onClick={triggerFileDialog}
-                            className="inline-flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/25 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100"
-                          >
-                            <UploadCloud className="size-4" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="border-white/20 bg-black/80 text-xs text-slate-100">
-                          Upload photo
-                        </TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                            onClick={resetState}
-                            disabled={!sourcePreview && results.length === 0}
-                            className="inline-flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/25 text-slate-200 transition hover:border-red-400/60 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="border-white/20 bg-black/80 text-xs text-slate-100">
-                          Reset session
-                        </TooltipContent>
-                      </Tooltip>
+                  )}
+                </div>
+
+                <div className="h-[1px] bg-white/8 w-full" />
+
+                {/* Modifiers */}
+
+                    {/* Hair Section */}
+                    <div className="space-y-2 px-4">
+                      <div className="text-sm font-medium text-slate-100">Hair</div>
+                      
+                      {/* Style */}
+                      <div className="flex gap-2 items-center">
+                        <div className="text-sm font-medium text-slate-400 whitespace-nowrap w-16">Style</div>
+                        <ToggleGroup
+                          type="single"
+                          value={hairCustomization.style}
+                          onValueChange={(next) => {
+                            if (!next) return;
+                            setHairCustomization((prev) => ({ ...prev, style: next as HairCustomization["style"] }));
+                          }}
+                          className="inline-flex w-full rounded-md bg-white/15 backdrop-blur p-[2px] gap-[2px]"
+                        >
+                          {HAIR_STYLE_OPTIONS.map((option) => {
+                            const isSelected = hairCustomization.style === option.value;
+                            return (
+                              <Tooltip key={option.value}>
+                                <TooltipTrigger asChild>
+                                  <div className="flex-1">
+                                    <ToggleGroupItem
+                                      value={option.value}
+                                      className={cn(
+                                        "w-full h-7 text-sm font-medium transition rounded-sm hover:bg-white/10",
+                                        isSelected
+                                          ? "bg-white/30 text-white"
+                                          : "text-slate-300 hover:text-slate-100"
+                                      )}
+                                    >
+                                      {option.value === "natural" ? (
+                                        <Feather className="size-4" />
+                                      ) : (
+                                        <HugeiconsIcon icon={option.icon as typeof MinusSignIcon} className="size-4" />
+                                      )}
+                                    </ToggleGroupItem>
+                                  </div>
+                                </TooltipTrigger>
+                                {option.tooltip && (
+                                  <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                    {option.tooltip}
+                                  </TooltipContent>
+                                )}
+                              </Tooltip>
+                            );
+                          })}
+                        </ToggleGroup>
+                      </div>
+
+                      {/* Flow */}
+                      <div className="flex gap-2 items-center">
+                        <div className="text-sm font-medium text-slate-400 whitespace-nowrap w-16">Flow</div>
+                        <ToggleGroup
+                          type="single"
+                          value={hairCustomization.flow}
+                          onValueChange={(next) => {
+                            if (!next) return;
+                            setHairCustomization((prev) => ({ ...prev, flow: next as HairCustomization["flow"] }));
+                          }}
+                          className="inline-flex w-full h-8.5 rounded-md bg-white/15 backdrop-blur p-[2px] gap-[2px]"
+                        >
+                          {HAIR_FLOW_OPTIONS.map((option) => {
+                            const isSelected = hairCustomization.flow === option.value;
+                            return (
+                              <Tooltip key={option.value}>
+                                <TooltipTrigger asChild>
+                                  <div className="flex-1">
+                                    <ToggleGroupItem
+                                      value={option.value}
+                                      className={cn(
+                                        "w-full h-7 transition rounded-sm hover:bg-white/10",
+                                        isSelected
+                                          ? "bg-white/30 text-white"
+                                          : "text-slate-300 hover:text-slate-100"
+                                      )}
+                                    >
+                                      <option.icon className="size-4" />
+                                    </ToggleGroupItem>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                  {option.tooltip}
+                                </TooltipContent>
+                              </Tooltip>
+                            );
+                          })}
+                        </ToggleGroup>
+                      </div>
+
+                      {/* Length */}
+                      <div className="flex gap-2 items-center">
+                        <div className="text-sm font-medium text-slate-400 whitespace-nowrap w-16">Length</div>
+                        <ToggleGroup
+                          type="single"
+                          value={hairCustomization.length}
+                          onValueChange={(next) => {
+                            if (!next) return;
+                            setHairCustomization((prev) => ({ ...prev, length: next as HairCustomization["length"] }));
+                          }}
+                          className="inline-flex w-full rounded-md bg-white/15 backdrop-blur p-[2px] gap-[2px]"
+                        >
+                          {HAIR_LENGTH_OPTIONS.map((option) => {
+                            const isSelected = hairCustomization.length === option.value;
+                            return (
+                              <Tooltip key={option.value}>
+                                <TooltipTrigger asChild>
+                                  <div className="flex-1">
+                                    <ToggleGroupItem
+                                      value={option.value}
+                                      className={cn(
+                                        "w-full h-7 transition rounded-sm hover:bg-white/10",
+                                        isSelected
+                                          ? "bg-white/30 text-white"
+                                          : "text-slate-300 hover:text-slate-100"
+                                      )}
+                                    >
+                                      {option.icon ? option.icon({ className: "size-4" }) : option.label}
+                                    </ToggleGroupItem>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                  {option.tooltip}
+                                </TooltipContent>
+                              </Tooltip>
+                            );
+                          })}
+                        </ToggleGroup>
+                      </div>
                     </div>
-                  </div>
-                </div>
-                <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-                  {VARIANT_OPTIONS.map(({ key, label, Icon }) => {
-                    const isActive = modifierSelections[key];
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => toggleModifier(key)}
-                        aria-pressed={isActive}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition",
-                          isActive
-                            ? "border-emerald-300/60 bg-emerald-500/10 text-emerald-100"
-                            : "border-white/15 bg-black/25 text-slate-200 hover:border-emerald-300/60 hover:text-emerald-100",
-                        )}
+
+                    <div className="h-[1px] bg-white/8" />
+
+                    {/* Clothing Section */}
+                    <div className="space-y-2 px-4">
+                      <div className="text-sm font-medium text-slate-100">Clothing</div>
+                      <ToggleGroup
+                        type="single"
+                        value={clothingSelection}
+                        onValueChange={(next) => {
+                          if (!next) return;
+                          setClothingSelection(next);
+                          // Clear description when changing selection
+                          setClothingDescription("");
+                        }}
+                        className="inline-flex w-full rounded-md  bg-white/15 backdrop-blur p-[2px] gap-[2px]"
                       >
-                        <Icon className="size-4" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                  <Button
-                    type="button"
-                    onClick={handleGenerateFromSource}
-                    disabled={!sourceFile || isGenerating}
-                    variant="outline"
-                    className="flex items-center gap-2 rounded-full border border-white/15 bg-transparent px-5 py-2 text-sm text-slate-100 transition hover:bg-emerald-500/10 hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isGenerating ? <LoaderPinwheel className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-                    {isGenerating ? "Generating…" : "Generate variant"}
-                  </Button>
-                </div>
+                        {CLOTHING_OPTIONS.map((option) => {
+                          const isSelected = clothingSelection === option.value;
+                          return (
+                            <Tooltip key={option.value}>
+                              <TooltipTrigger asChild>
+                                <div className="flex-1">
+                                  <ToggleGroupItem
+                                    value={option.value}
+                                    className={cn(
+                                      "w-full h-7 text-sm font-medium transition rounded-sm hover:bg-white/10",
+                                      isSelected
+                                        ? "bg-white/30 text-white"
+                                        : "text-slate-300 hover:text-slate-100"
+                                    )}
+                                  >
+                                    <HugeiconsIcon icon={option.icon} className="size-4" />
+                                  </ToggleGroupItem>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                {option.tooltip}
+                              </TooltipContent>
+                            </Tooltip>
+                          );
+                        })}
+                      </ToggleGroup>
+
+                      {/* Clothing Description Input */}
+                      {(clothingSelection === "professional" || clothingSelection === "casual") && (
+                        <input
+                          type="text"
+                          value={clothingDescription}
+                          onChange={(event) => setClothingDescription(event.target.value)}
+                          placeholder={clothingSelection === "professional" ? "Grey suit" : "Black T-shirt"}
+                          className="w-full h-8 rounded-md border border-white/10 bg-white/5 backdrop-blur px-3 text-sm text-slate-200 placeholder:text-white/30 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/40"
+                        />
+                      )}
+                    </div>
+
+                    <div className="h-[1px] bg-white/8" />
+
+                    {/* Background Section */}
+                    <div className="space-y-2 px-4">
+                      <div className="text-sm font-medium text-slate-100">Background</div>
+                      <ToggleGroup
+                        type="single"
+                        value={backgroundSelection}
+                        onValueChange={(next) => {
+                          if (!next) return;
+                          setBackgroundSelection(next as BackgroundOptionValue);
+                        }}
+                        className="inline-flex w-full rounded-md bg-white/15 backdrop-blur p-[2px] gap-[2px]"
+                      >
+                        {BACKGROUND_OPTIONS.map((option) => {
+                          const isSelected = backgroundSelection === option.value;
+                          return (
+                            <Tooltip key={option.value}>
+                              <TooltipTrigger asChild>
+                                <div className="flex-1">
+                                  <ToggleGroupItem
+                                    value={option.value}
+                                    className={cn(
+                                      "w-full h-7 text-sm font-medium transition rounded-sm hover:bg-white/10",
+                                      isSelected
+                                        ? "bg-white/30 text-white"
+                                        : "text-slate-300 hover:text-slate-100"
+                                    )}
+                                  >
+                                    <HugeiconsIcon icon={option.icon} className="size-4" />
+                                  </ToggleGroupItem>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                {option.tooltip}
+                              </TooltipContent>
+                            </Tooltip>
+                          );
+                        })}
+                      </ToggleGroup>
+
+                      {/* Conditional Location dropdown when Image is selected */}
+                      {backgroundSelection === "image" && (
+                        <div className="flex gap-2 items-center">
+                          <div className="text-sm font-medium text-slate-400 whitespace-nowrap w-20">Location</div>
+                          <ToggleGroup
+                            type="single"
+                            value={imageLocation}
+                            onValueChange={(next) => {
+                              if (!next) return;
+                              setImageLocation(next as ImageLocationValue);
+                            }}
+                            className="inline-flex w-full rounded-md bg-white/15 backdrop-blur p-[2px] gap-[2px]"
+                          >
+                            {IMAGE_LOCATION_OPTIONS.map((option) => {
+                              const isSelected = imageLocation === option.value;
+                              return (
+                                <div key={option.value} className="flex-1">
+                                  <ToggleGroupItem
+                                    value={option.value}
+                                    className={cn(
+                                      "w-full h-7 text-xs font-medium transition rounded-sm hover:bg-white/10",
+                                      isSelected
+                                        ? "bg-white/30 text-white"
+                                        : "text-slate-300 hover:text-slate-100"
+                                    )}
+                                  >
+                                    {option.label}
+                                  </ToggleGroupItem>
+                                </div>
+                              );
+                            })}
+                          </ToggleGroup>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="h-[1px] bg-white/8" />
+
+                    {/* Face Section */}
+                    <div className="space-y-3 px-4">
+                      <div className="text-sm font-medium text-slate-100">Face</div>
+                      
+                      {/* Light make up */}
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="light-makeup" className="text-sm text-slate-400 cursor-pointer">
+                          Light make up
+                        </label>
+                        <Switch
+                          id="light-makeup"
+                          checked={lightMakeup}
+                          onCheckedChange={setLightMakeup}
+                        />
+                      </div>
+
+                      {/* Adjust Lighting */}
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="adjust-lighting" className="text-sm text-slate-400 cursor-pointer">
+                          Adjust Lighting
+                        </label>
+                        <Switch
+                          id="adjust-lighting"
+                          checked={adjustLighting}
+                          onCheckedChange={setAdjustLighting}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="h-[1px] bg-white/8" />
+
+                    {/* Custom Section */}
+                    <div className="space-y-3 px-4">
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="custom-toggle" className="text-sm font-medium text-slate-100 cursor-pointer">
+                          Custom
+                        </label>
+                        <Switch
+                          id="custom-toggle"
+                          checked={customEnabled}
+                          onCheckedChange={setCustomEnabled}
+                        />
+                      </div>
+                      {customEnabled && (
+                        <textarea
+                          value={customPrompt}
+                          onChange={(event) => setCustomPrompt(event.target.value)}
+                          placeholder="Describe any custom adjustments..."
+                          className="min-h-[84px] w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
+                        />
+                      )}
+                    </div>
+               
               </div>
-
-
             </div>
-          </div>
-
+          </aside>
         </div>
-
       </div>
     </TooltipProvider>
   );

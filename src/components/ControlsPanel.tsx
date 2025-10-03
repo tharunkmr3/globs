@@ -80,7 +80,7 @@ export default function ControlsPanel({
                           <Icon className="size-4" />
                         </button>
                       </TooltipTrigger>
-                      <TooltipContent side="top" className="border-white/20 bg-white/10 text-slate-100">
+                      <TooltipContent side="bottom" className="border-white/20 bg-white/10 text-slate-100 z-[99999]">
                         {label}
                       </TooltipContent>
                     </Tooltip>
@@ -146,7 +146,7 @@ export default function ControlsPanel({
                         <span className="sr-only">{color.toUpperCase()}</span>
                       </button>
                     </TooltipTrigger>
-                    <TooltipContent side="top" className="border-white/20 bg-white/10 text-slate-100">
+                    <TooltipContent side="bottom" className="border-white/20 bg-white/10 text-slate-100 z-[99999]">
                       {color.toUpperCase()}
                     </TooltipContent>
                   </Tooltip>
@@ -276,7 +276,7 @@ export default function ControlsPanel({
                             {label}
                           </button>
                         </TooltipTrigger>
-                        <TooltipContent side="top" className="border-white/20 bg-white/10 text-slate-100">
+                        <TooltipContent side="bottom" className="border-white/20 bg-white/10 text-slate-100 z-[99999]">
                           {pixels}px
                         </TooltipContent>
                       </Tooltip>

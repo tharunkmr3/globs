@@ -1,6 +1,5 @@
-import { appRegistry } from "@/apps/registry";
+import { appRegistry, getDefaultApp } from "@/apps/registry";
 import AppsShell from "@/components/AppsShell";
-import { getDefaultApp } from "@/config/apps";
 import { notFound } from "next/navigation";
 
 export default function RootPage() {

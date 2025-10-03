@@ -1,0 +1,2 @@
+[install.scopes]
+@hugeicons-pro = { token = "${HUGEICONS_TOKEN}", url = "https://npm.hugeicons.com/" }
