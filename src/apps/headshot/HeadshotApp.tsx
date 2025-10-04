@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import AppHeader from "@/components/AppHeader";
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AiIdeaIcon, AiImageIcon, Camera02Icon, ColorsIcon, HairDryerIcon, MinusSignIcon, Suit01Icon, TShirtIcon } from '@hugeicons-pro/core-stroke-rounded'
@@ -19,8 +19,10 @@ import Loader4 from "@/components/ui/loader-4";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Download, LoaderPinwheel, X, RefreshCw, Shell, Waves, Tally4, Feather, Plus, Replace } from "lucide-react";
-import { toast } from "sonner";
 import type { HairCustomization } from "@/components/HairCustomizationPopover";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/contexts/ToastContext";
+import AuthModal from "@/components/AuthModal";
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/heic", "image/heif", "image/webp"];
 const MAX_UPLOAD_MB = 15;
@@ -126,9 +128,6 @@ const IMAGE_LOCATION_OPTIONS: Array<{ value: ImageLocationValue; label: string }
   { value: "random", label: "Random" },
 ];
 
-function isProbablyImage(value: unknown): value is string {
-  return typeof value === "string" && (value.startsWith("http") || value.startsWith("data:"));
-}
 
 async function convertHeicToJpeg(file: File): Promise<File> {
   const converterModule = await import("heic2any");
@@ -139,43 +138,6 @@ async function convertHeicToJpeg(file: File): Promise<File> {
   return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
 }
 
-const formatBytes = (bytes: number) => {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "Size unknown";
-  const units = ["B", "KB", "MB", "GB"] as const;
-  let index = 0;
-  let value = bytes;
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024;
-    index += 1;
-  }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[index]}`;
-};
-
-const estimateDataUrlBytes = (dataUrl: string) => {
-  const comma = dataUrl.indexOf(",");
-  if (comma === -1) return null;
-  const base64 = dataUrl.slice(comma + 1).replace(/=+$/, "");
-  return Math.floor((base64.length * 3) / 4);
-};
-
-const describeImage = (image: string, fallbackName: string) => {
-  if (image.startsWith("data:")) {
-    const bytes = estimateDataUrlBytes(image);
-    return { name: fallbackName, size: bytes ? formatBytes(bytes) : "Size unknown" };
-  }
-
-  try {
-    const url = new URL(image);
-    const rawName = decodeURIComponent(url.pathname.split("/").pop() ?? "");
-    return {
-      name: rawName || fallbackName,
-      size: "Remote size unknown",
-    };
-  } catch {
-    return { name: fallbackName, size: "Size unknown" };
-  }
-};
-
 const trimToastMessage = (message: string) => {
   const trimmed = message.trim().replace(/\s+/g, " ");
   if (!trimmed) return "Action completed";
@@ -184,13 +146,9 @@ const trimToastMessage = (message: string) => {
   return `${words.slice(0, MAX_TOAST_WORDS).join(" ")}…`;
 };
 
-const showErrorToast = (message: string) => {
+const showErrorToast = (message: string, toastFn: (msg: string, type: "error") => void) => {
   const short = trimToastMessage(message);
-  toast.error(short, {
-    position: "bottom-center",
-    className:
-      "!flex !items-center !justify-between !gap-3 !rounded-md !border !border-red-400/60 !bg-red-600/95 !text-white !px-3.5 !py-2 !shadow-lg !mb-24",
-  });
+  toastFn(short, "error");
 };
 
 type SourceImage = {
@@ -199,14 +157,34 @@ type SourceImage = {
   id: string;
 };
 
+type SavedHeadshot = {
+  id: string;
+  thumbnail_url: string;
+  full_image_url: string;
+  created_at: string;
+  prompt_used: string | null;
+};
+
+type GroupedHeadshots = {
+  date: string;
+  headshots: SavedHeadshot[];
+};
+
 type ModelProvider = "gemini" | "qwen";
 
 export default function HeadshotApp() {
+  const { refreshProfile, user } = useAuth();
+  const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sourceImages, setSourceImages] = useState<SourceImage[]>([]);
-  const [results, setResults] = useState<string[]>([]);
+  const [savedHeadshots, setSavedHeadshots] = useState<SavedHeadshot[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [fullImageCache] = useState<Map<string, string>>(new Map());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [pendingGeneration, setPendingGeneration] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   // Model provider is set to gemini by default (UI hidden)
   const modelProvider: ModelProvider = "gemini";
   const [hairCustomization, setHairCustomization] = useState<HairCustomization>({
@@ -222,6 +200,60 @@ export default function HeadshotApp() {
   const [adjustLighting, setAdjustLighting] = useState(false);
   const [customEnabled, setCustomEnabled] = useState(false);
   const [customPrompt, setCustomPrompt] = useState("");
+
+  // Load saved headshots on mount
+  useEffect(() => {
+    const loadHeadshots = async () => {
+      try {
+        const response = await fetch('/api/headshots');
+        if (response.ok) {
+          const data = await response.json();
+          setSavedHeadshots(data.headshots || []);
+        }
+      } catch (error) {
+        console.error('Failed to load headshots:', error);
+      } finally {
+        setIsLoadingHistory(false);
+      }
+    };
+    loadHeadshots();
+  }, []);
+
+  // Group headshots by date
+  const groupedHeadshots = useMemo(() => {
+    const groups: GroupedHeadshots[] = [];
+    const dateMap = new Map<string, SavedHeadshot[]>();
+
+    savedHeadshots.forEach(headshot => {
+      const date = new Date(headshot.created_at);
+      const dateKey = date.toLocaleDateString('en-US', { 
+        month: 'long', 
+        day: 'numeric', 
+        year: 'numeric' 
+      });
+
+      if (!dateMap.has(dateKey)) {
+        dateMap.set(dateKey, []);
+      }
+      dateMap.get(dateKey)!.push(headshot);
+    });
+
+    dateMap.forEach((headshots, date) => {
+      groups.push({ date, headshots });
+    });
+
+    return groups;
+  }, [savedHeadshots]);
+
+  // Get full image URL (with caching)
+  const getFullImageUrl = useCallback((headshot: SavedHeadshot): string => {
+    // Check cache first
+    if (fullImageCache.has(headshot.id)) {
+      return fullImageCache.get(headshot.id)!;
+    }
+    // Return full image URL (already signed from API)
+    return headshot.full_image_url;
+  }, [fullImageCache]);
 
   const buildPrompt = useCallback(() => {
     let prompt = HEADSHOT_PROMPT_BASE;
@@ -330,55 +362,61 @@ export default function HeadshotApp() {
       if (!file) return;
 
       if (!ACCEPTED_TYPES.includes(file.type)) {
-        showErrorToast("Use JPG, PNG, HEIC, or WebP files.");
+        showErrorToast("Use JPG, PNG, HEIC, or WebP files.", showToast);
         return;
       }
 
       if (file.size > MAX_UPLOAD_BYTES) {
-        showErrorToast("File too large. Max 15MB.");
+        showErrorToast("File too large. Max 15MB.", showToast);
         return;
       }
 
-      let preparedFile = file;
-      if (HEIC_MIME_PATTERN.test(file.type)) {
-        try {
-          preparedFile = await convertHeicToJpeg(file);
-        } catch (conversionError) {
-          const message =
-            conversionError instanceof Error
-              ? conversionError.message
-              : "Unable to convert HEIC image. Try uploading as JPG or PNG.";
-          showErrorToast(message);
-          return;
+      setIsUploadingImage(true);
+
+      try {
+        let preparedFile = file;
+        if (HEIC_MIME_PATTERN.test(file.type)) {
+          try {
+            preparedFile = await convertHeicToJpeg(file);
+          } catch (conversionError) {
+            const message =
+              conversionError instanceof Error
+                ? conversionError.message
+                : "Unable to convert HEIC image. Try uploading as JPG or PNG.";
+            showErrorToast(message, showToast);
+            return;
+          }
+
+          if (preparedFile.size > MAX_UPLOAD_BYTES) {
+            showErrorToast("Converted image exceeds 15MB limit.", showToast);
+            return;
+          }
         }
 
-        if (preparedFile.size > MAX_UPLOAD_BYTES) {
-          showErrorToast("Converted image exceeds 15MB limit.");
-          return;
+        // Revoke previous preview URL if exists
+        if (sourceImages.length > 0) {
+          revokePreview(sourceImages[0].preview);
         }
-      }
 
-      // Revoke previous preview URL if exists
-      if (sourceImages.length > 0) {
-        revokePreview(sourceImages[0].preview);
-      }
+        const previewUrl = URL.createObjectURL(preparedFile);
+        const newImage: SourceImage = {
+          file: preparedFile,
+          preview: previewUrl,
+          id: `${Date.now()}-${Math.random()}`,
+        };
 
-      const previewUrl = URL.createObjectURL(preparedFile);
-      const newImage: SourceImage = {
-        file: preparedFile,
-        preview: previewUrl,
-        id: `${Date.now()}-${Math.random()}`,
-      };
+        // Replace existing image with new one
+        setSourceImages([newImage]);
 
-      // Replace existing image with new one
-      setSourceImages([newImage]);
-
-      // Reset the input so the same file can be selected again
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
+        // Reset the input so the same file can be selected again
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
+      } finally {
+        setIsUploadingImage(false);
       }
     },
-    [revokePreview, sourceImages],
+    [revokePreview, sourceImages, showToast],
   );
 
   const requestHeadshot = useCallback(
@@ -426,7 +464,28 @@ export default function HeadshotApp() {
           throw innerError instanceof Error ? innerError : new Error("Unexpected response from Nano Banana.");
         }
 
+        console.log('📦 API Response:', { status: response.status, ok: response.ok });
+        console.log('📦 API Payload:', payload);
+
         if (!response.ok) {
+          // Handle authentication error - open login modal
+          if (response.status === 401) {
+            console.log('🔒 Authentication required - opening login modal');
+            setIsAuthModalOpen(true);
+            return; // Don't throw error, just open modal
+          }
+
+          // Handle insufficient credits specially
+          if (response.status === 402) {
+            const message =
+              (payload && typeof payload === "object" && "error" in payload && typeof (payload as { error?: unknown }).error === "string"
+                ? (payload as { error: string }).error
+                : null) ?? "Insufficient credits";
+            // Refresh profile to get latest credit count
+            await refreshProfile();
+            throw new Error(message);
+          }
+          
           const message =
             (payload && typeof payload === "object" && "error" in payload && typeof (payload as { error?: unknown }).error === "string"
               ? (payload as { error: string }).error
@@ -434,45 +493,58 @@ export default function HeadshotApp() {
           throw new Error(message);
         }
 
-        const candidate = (() => {
-          if (!payload || typeof payload !== "object") return null;
-          if ("imageUrl" in payload && typeof (payload as { imageUrl?: unknown }).imageUrl === "string") {
-            return (payload as { imageUrl: string }).imageUrl;
-          }
-          if ("image" in payload && typeof (payload as { image?: unknown }).image === "string") {
-            return (payload as { image: string }).image;
-          }
-          if ("imageDataUrl" in payload && typeof (payload as { imageDataUrl?: unknown }).imageDataUrl === "string") {
-            return (payload as { imageDataUrl: string }).imageDataUrl;
-          }
-          if ("output" in payload && Array.isArray((payload as { output?: unknown }).output)) {
-            const first = (payload as { output: unknown[] }).output[0];
-            if (typeof first === "string") return first;
-          }
-          if ("data" in payload && payload.data && typeof payload.data === "object") {
-            const data = payload.data as Record<string, unknown>;
-            if (typeof data.imageUrl === "string") return data.imageUrl;
-            if (Array.isArray(data.images) && typeof data.images[0] === "string") return data.images[0];
-          }
-          return null;
-        })();
+        // Extract the saved headshot data from response (new format)
+        if (payload && typeof payload === "object" && "id" in payload) {
+          const responseData = payload as {
+            id: string;
+            thumbnailUrl?: string;
+            fullImageUrl?: string;
+            creditsRemaining?: number;
+          };
 
-        if (!isProbablyImage(candidate)) {
-          throw new Error("Nano Banana did not return an image URL.");
+          if (!responseData.thumbnailUrl || !responseData.fullImageUrl) {
+            console.error('❌ Missing image URLs in response:', payload);
+            throw new Error("Server did not return valid image URLs.");
+          }
+
+          console.log('✅ Adding new headshot with signed URLs');
+          
+          const newHeadshot: SavedHeadshot = {
+            id: responseData.id,
+            thumbnail_url: responseData.thumbnailUrl,
+            full_image_url: responseData.fullImageUrl,
+            created_at: new Date().toISOString(),
+            prompt_used: null,
+          };
+          
+          setSavedHeadshots((prev) => [newHeadshot, ...prev]);
+        } else {
+          console.error('❌ Invalid response format:', payload);
+          throw new Error("Server response missing required data.");
         }
-
-        setResults((prev) => [...prev, candidate]);
+        
+        // Refresh profile to update credits display (non-blocking)
+        console.log('🔄 Refreshing profile in background...');
+        refreshProfile().then(() => {
+          console.log('✅ Profile refreshed');
+        }).catch((err) => {
+          console.error('⚠️ Profile refresh error:', err);
+        });
+        console.log('✅ Profile refresh initiated');
       } catch (generationError) {
+        console.error('❌ Generation error:', generationError);
         const message =
           generationError instanceof Error
             ? generationError.message
             : "Something went wrong while generating your headshot.";
-        showErrorToast(message);
+        showErrorToast(message, showToast);
       } finally {
+        console.log('🏁 Setting isGenerating to false');
         setIsGenerating(false);
+        console.log('🏁 Finally block complete');
       }
     },
-    [],
+    [refreshProfile, showToast],
   );
 
   const removeSourceImage = useCallback(
@@ -489,8 +561,16 @@ export default function HeadshotApp() {
   );
 
   const handleGenerateFromSource = useCallback(async () => {
+    // Check authentication first
+    if (!user) {
+      console.log('🔒 User not authenticated - opening login modal');
+      setIsAuthModalOpen(true);
+      setPendingGeneration(true); // Mark that we want to generate after login
+      return;
+    }
+
     if (sourceImages.length === 0) {
-      showErrorToast("Upload a photo first.");
+      showErrorToast("Upload a photo first.", showToast);
       return;
     }
 
@@ -500,7 +580,16 @@ export default function HeadshotApp() {
       prompt: buildPrompt(),
       provider: modelProvider,
     });
-  }, [buildPrompt, requestHeadshot, sourceImages, modelProvider]);
+  }, [buildPrompt, requestHeadshot, sourceImages, modelProvider, user, showToast]);
+
+  // Trigger generation after successful login
+  useEffect(() => {
+    if (user && pendingGeneration && sourceImages.length > 0) {
+      console.log('✅ User logged in - triggering pending generation');
+      setPendingGeneration(false);
+      handleGenerateFromSource();
+    }
+  }, [user, pendingGeneration, sourceImages, handleGenerateFromSource]);
 
   const resolveImageToFile = useCallback(async (image: string) => {
     if (image.startsWith("data:")) {
@@ -526,8 +615,9 @@ export default function HeadshotApp() {
   }, []);
 
   const handleVariantFromImage = useCallback(
-    async (image: string) => {
+    async (headshot: SavedHeadshot | string) => {
       if (isGenerating) return;
+      const image = typeof headshot === 'string' ? headshot : getFullImageUrl(headshot);
       try {
         const file = await resolveImageToFile(image);
         await requestHeadshot([file], {
@@ -539,14 +629,15 @@ export default function HeadshotApp() {
           variantError instanceof Error
             ? variantError.message
             : "Unable to create a variant from that image.";
-        showErrorToast(message);
+        showErrorToast(message, showToast);
       }
     },
-    [buildPrompt, isGenerating, requestHeadshot, resolveImageToFile, modelProvider],
+    [buildPrompt, isGenerating, requestHeadshot, resolveImageToFile, modelProvider, getFullImageUrl, showToast],
   );
 
   const handleDownloadImage = useCallback(
-    async (image: string | null) => {
+    async (headshot: SavedHeadshot | string) => {
+      const image = typeof headshot === 'string' ? headshot : getFullImageUrl(headshot);
       if (!image) return;
 
       setIsDownloading(true);
@@ -575,12 +666,12 @@ export default function HeadshotApp() {
       } catch (downloadError) {
         const message =
           downloadError instanceof Error ? downloadError.message : "Download failed. Try saving from the preview.";
-        showErrorToast(message);
+        showErrorToast(message, showToast);
       } finally {
         setIsDownloading(false);
       }
     },
-    [],
+    [getFullImageUrl, showToast],
   );
 
   useEffect(() => {
@@ -605,11 +696,19 @@ export default function HeadshotApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleGenerateFromSource, triggerFileDialog]);
 
-  const showEmptyState = results.length === 0 && !isGenerating;
+  const showEmptyState = savedHeadshots.length === 0 && !isGenerating && !isLoadingHistory;
 
   return (
     <TooltipProvider delayDuration={150}>
       <div className="relative z-10 flex min-h-screen flex-col bg-[#1a1a1c] text-slate-200">
+        {/* Auth Modal */}
+        <AuthModal 
+          isOpen={isAuthModalOpen} 
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            setPendingGeneration(false); // Clear pending generation if user closes modal
+          }} 
+        />
         
         <div className="flex flex-1">
           <input
@@ -644,98 +743,99 @@ export default function HeadshotApp() {
                     </div>
                   </div>
                 ) : (
-                  <>
+                  <div className="w-full space-y-6">
                     {isGenerating && (
-                      <div className="group relative flex aspect-square w-full max-w-[191px] max-h-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20">
-                        <Loader4 />
+                      <div className="flex flex-wrap gap-px">
+                        <div className="group relative flex aspect-square w-full max-w-[191px] max-h-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20">
+                          <Loader4 />
+                        </div>
                       </div>
                     )}
-                    {results.slice().reverse().map((image, index) => {
-                      const actualIndex = results.length - 1 - index;
-                      const meta = describeImage(image, `Variant ${actualIndex + 1}`);
-                      return (
-                        <MorphingDialog
-                          key={`${image}-${actualIndex}`}
-                          transition={{ duration: 0.3, ease: "easeInOut" }}
-                        >
-                          <div className="group relative flex aspect-square w-full max-w-[191px] max-h-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20 transition">
-                            <MorphingDialogTrigger className="absolute inset-0 h-full w-full cursor-zoom-in">
-                              <MorphingDialogImage
-                                src={image}
-                                alt="Generated headshot"
-                                className="h-full w-full object-cover object-center"
-                              />
-                            </MorphingDialogTrigger>
-                            <div className="pointer-events-none absolute inset-0 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100" />
-                            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between px-3 py-2 opacity-0 transition-opacity group-hover:opacity-100">
-                              <div className="flex justify-end gap-2">
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <button
-                                      type="button"
-                                      onClick={(event) => {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        handleVariantFromImage(image);
-                                      }}
-                                      disabled={isGenerating}
-                                      className="pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/40 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                      <RefreshCw className="size-4" />
-                                    </button>
-                                  </TooltipTrigger>
-                                  <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
-                                    New variant from image
-                                  </TooltipContent>
-                                </Tooltip>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <button
-                                      type="button"
-                                      onClick={(event) => {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        handleDownloadImage(image);
-                                      }}
-                                      disabled={isDownloading}
-                                      className="pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/40 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                      <Download className="size-4" />
-                                    </button>
-                                  </TooltipTrigger>
-                                  <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
-                                    Download
-                                  </TooltipContent>
-                                </Tooltip>
+                    {groupedHeadshots.map((group: GroupedHeadshots) => (
+                      <div key={group.date} className="space-y-2">
+                        <h3 className="text-sm font-medium text-slate-300 px-2">{group.date}</h3>
+                        <div className="flex flex-wrap gap-px">
+                          {group.headshots.map((headshot: SavedHeadshot) => (
+                            <MorphingDialog
+                              key={headshot.id}
+                              transition={{ duration: 0.3, ease: "easeInOut" }}
+                            >
+                              <div className="group relative flex aspect-square w-full max-w-[191px] max-h-[191px] items-center justify-center overflow-hidden border border-white/10 bg-black/20 transition">
+                                <MorphingDialogTrigger className="absolute inset-0 h-full w-full cursor-zoom-in">
+                                  <MorphingDialogImage
+                                    src={headshot.thumbnail_url}
+                                    alt="Generated headshot"
+                                    className="h-full w-full object-cover object-center"
+                                  />
+                                </MorphingDialogTrigger>
+                                <div className="pointer-events-none absolute inset-0 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100" />
+                                <div className="pointer-events-none absolute inset-0 flex flex-col justify-between px-3 py-2 opacity-0 transition-opacity group-hover:opacity-100">
+                                  <div className="flex justify-end gap-2">
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <button
+                                          type="button"
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            handleVariantFromImage(headshot);
+                                          }}
+                                          disabled={isGenerating}
+                                          className="pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/40 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                          <RefreshCw className="size-4" />
+                                        </button>
+                                      </TooltipTrigger>
+                                      <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                        New variant from image
+                                      </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <button
+                                          type="button"
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            handleDownloadImage(headshot);
+                                          }}
+                                          disabled={isDownloading}
+                                          className="pointer-events-auto inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/40 text-slate-200 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                          <Download className="size-4" />
+                                        </button>
+                                      </TooltipTrigger>
+                                      <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
+                                        Download
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </div>
+                                </div>
                               </div>
-                              <div className="pointer-events-none flex flex-col text-[11px] text-slate-200">
-                                <span className="font-medium text-white">{meta.name}</span>
-                                <span>{meta.size}</span>
-                              </div>
-                            </div>
-                          </div>
-                          <MorphingDialogContainer>
-                            <MorphingDialogContent className="relative">
-                              <MorphingDialogImage
-                                src={image}
-                                alt="Generated headshot"
-                                className="h-auto w-full max-h-[85vh] object-contain"
-                              />
-                            </MorphingDialogContent>
-                            <MorphingDialogClose className="fixed right-6 top-6 h-fit w-fit rounded-full border border-white/30 bg-black/70 p-2 text-white transition hover:text-emerald-100">
-                              <X className="h-4 w-4" />
-                            </MorphingDialogClose>
-                          </MorphingDialogContainer>
-                        </MorphingDialog>
-                      );
-                    })}
-                  </>
+                              <MorphingDialogContainer>
+                                <MorphingDialogContent className="relative">
+                                  <MorphingDialogImage
+                                    src={getFullImageUrl(headshot)}
+                                    alt="Generated headshot"
+                                    className="h-auto w-full max-h-[85vh] object-contain"
+                                  />
+                                </MorphingDialogContent>
+                                <MorphingDialogClose className="fixed right-6 top-6 h-fit w-fit rounded-full border border-white/30 bg-black/70 p-2 text-white transition hover:text-emerald-100">
+                                  <X className="h-4 w-4" />
+                                </MorphingDialogClose>
+                              </MorphingDialogContainer>
+                            </MorphingDialog>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
-              {sourceImages.length > 0 && results.length > 0 && <div className="w-full text-xs text-slate-400 text-center">
-                <p>Press <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-400 font-mono">Space</kbd> to generate. Images are not saved. <button onClick={async () => {
-                  for (const image of results) {
-                    await handleDownloadImage(image);
+              {sourceImages.length > 0 && savedHeadshots.length > 0 && <div className="w-full text-xs text-slate-400 text-center">
+                <p>Press <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-400 font-mono">Space</kbd> to generate. <button onClick={async () => {
+                  for (const headshot of savedHeadshots) {
+                    await handleDownloadImage(headshot);
                     await new Promise(resolve => setTimeout(resolve, 300));
                   }
                 }} className="text-emerald-400 hover:text-emerald-300 underline cursor-pointer">Download all</button></p>
@@ -778,9 +878,12 @@ export default function HeadshotApp() {
                         <button
                           type="button"
                           onClick={triggerFileDialog}
-                          className="inline-flex size-6 items-center justify-center rounded-md border border-white/15 bg-black/25 text-slate-300 transition hover:border-emerald-300/60 hover:text-emerald-100"
+                          disabled={isUploadingImage}
+                          className="inline-flex size-6 items-center justify-center rounded-md border border-white/15 bg-black/25 text-slate-300 transition hover:border-emerald-300/60 hover:text-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          {sourceImages.length > 0 ? (
+                          {isUploadingImage ? (
+                            <LoaderPinwheel className="size-4 animate-spin" />
+                          ) : sourceImages.length > 0 ? (
                             <Replace className="size-4" />
                           ) : (
                             <Plus className="size-4" />
@@ -788,7 +891,7 @@ export default function HeadshotApp() {
                         </button>
                       </TooltipTrigger>
                       <TooltipContent side="bottom" className="border-white/20 bg-black/80 text-xs text-slate-100 z-[99999]">
-                        {sourceImages.length > 0 ? "Replace image" : "Add image"}
+                        {isUploadingImage ? "Processing..." : sourceImages.length > 0 ? "Replace image" : "Add image"}
                       </TooltipContent>
                     </Tooltip>
                   </div>

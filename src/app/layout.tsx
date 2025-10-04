@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Toaster } from "sonner";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ToastProvider } from "@/contexts/ToastContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -36,16 +37,11 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} bg-background text-foreground antialiased`}
       >
-        <Toaster
-          position="bottom-center"
-          duration={5000}
-          theme="dark"
-          toastOptions={{
-            className: "!w-auto !rounded-md !border !border-white/10 !bg-[#0f0f13]/95 !backdrop-blur-md !py-2 !px-3.5 !text-sm !text-white !shadow-[0px_14px_40px_-18px_rgba(0,0,0,0.65)]",
-            descriptionClassName: "!text-xs !text-white/70",
-          }}
-        />
-        {children}
+        <AuthProvider>
+          <ToastProvider>
+            {children}
+          </ToastProvider>
+        </AuthProvider>
       </body>
     </html>
   );

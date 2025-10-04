@@ -7,7 +7,6 @@ import { Slider } from "@/components/ui/slider";
 import ColorStopsSlider from "@/components/ColorStopsSlider";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { GlobSettings } from "@/lib/glob";
-import { BASE_RESOLUTION } from "@/lib/glob";
 import { Circle, RectangleHorizontal, Type as TypeIcon } from "lucide-react";
 
 type ControlsPanelProps = {
@@ -33,14 +32,6 @@ export default function ControlsPanel({
   palette,
   onDownload,
 }: ControlsPanelProps) {
-  const computeAutoBlur = (resolution: number, scale: number) => {
-    const m = Math.max(1, resolution / BASE_RESOLUTION);
-    const clampedScale = Math.max(0.1, Math.min(1, scale));
-    const base = 70 + 25 * m; // ~120px at 1024px (m=2)
-    const scaleFactor = 0.35 + 0.65 * Math.pow(clampedScale, 1.2); // reduce strongly for small shapes
-    const blur = Math.round(base * scaleFactor);
-    return Math.max(20, Math.min(320, blur));
-  };
 
   // Auto blur disabled – keep default blur as set in page.tsx
   // useEffect(() => {
