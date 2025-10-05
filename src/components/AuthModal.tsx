@@ -38,14 +38,31 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     if (!isOpen) return;
 
     const handleMessage = async (event: MessageEvent) => {
-      // Verify origin for security
-      if (event.origin !== window.location.origin) return;
+      // Verify origin for security - accept from any subdomain of the main domain
+      const allowedOrigins = [
+        window.location.origin,
+        'https://globs.space',
+        'https://www.globs.space',
+      ];
+      
+      // Also allow Netlify deploy previews
+      const isNetlifyDeploy = event.origin.includes('--globs.netlify.app') || 
+                              event.origin.includes('globs.netlify.app');
+      
+      const isAllowedOrigin = allowedOrigins.includes(event.origin) || isNetlifyDeploy;
+      
+      if (!isAllowedOrigin) {
+        console.log('❌ Message from unauthorized origin:', event.origin);
+        return;
+      }
 
       if (event.data?.type === "SUPABASE_AUTH_SUCCESS") {
-        console.log("✅ Google auth successful in popup");
+        console.log("✅ Google auth successful in popup from:", event.origin);
         closePopup();
         window.focus();
         await refreshSession();
+        // Small delay to ensure auth state has propagated
+        await new Promise(resolve => setTimeout(resolve, 500));
         showToast("Successfully signed in!", "success");
         onClose();
       }
@@ -78,6 +95,8 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         if (error) throw error;
 
         await refreshSession();
+        // Small delay to ensure auth state has propagated
+        await new Promise(resolve => setTimeout(resolve, 500));
         showToast("Account created! Please check your email to verify your account.", "success");
         onClose();
       } else {
@@ -89,6 +108,8 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         if (error) throw error;
 
         await refreshSession();
+        // Small delay to ensure auth state has propagated
+        await new Promise(resolve => setTimeout(resolve, 500));
         showToast("Welcome back!", "success");
         onClose();
       }

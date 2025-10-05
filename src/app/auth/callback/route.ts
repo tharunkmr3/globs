@@ -62,11 +62,24 @@ export async function GET(request: Request) {
                 // Notify parent window
                 try {
                   if (window.opener && !window.opener.closed) {
-                    window.opener.postMessage(
-                      { type: 'SUPABASE_AUTH_SUCCESS' },
-                      '${origin}'
-                    );
-                    console.log('✅ Posted auth success message to parent window');
+                    // Post to all possible origins for reliability
+                    const origins = [
+                      '${origin}',
+                      'https://globs.space',
+                      'https://www.globs.space'
+                    ];
+                    
+                    origins.forEach(targetOrigin => {
+                      try {
+                        window.opener.postMessage(
+                          { type: 'SUPABASE_AUTH_SUCCESS' },
+                          targetOrigin
+                        );
+                        console.log('✅ Posted auth success message to:', targetOrigin);
+                      } catch (err) {
+                        console.log('⚠️ Could not post to:', targetOrigin);
+                      }
+                    });
                   } else {
                     console.warn('⚠️ Parent window not available');
                   }

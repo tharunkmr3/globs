@@ -201,11 +201,19 @@ export default function HeadshotApp() {
   const [customEnabled, setCustomEnabled] = useState(false);
   const [customPrompt, setCustomPrompt] = useState("");
 
-  // Load saved headshots on mount
+  // Load saved headshots on mount and when user changes
   useEffect(() => {
     const loadHeadshots = async () => {
+      // Only load if user is authenticated
+      if (!user) {
+        console.log('⏭️ Skipping headshots load - no user');
+        setSavedHeadshots([]);
+        setIsLoadingHistory(false);
+        return;
+      }
+
       try {
-        console.log('🔄 Loading headshots...');
+        console.log('🔄 Loading headshots for user:', user.id);
         const response = await fetch('/api/headshots', {
           credentials: 'include', // Include cookies for authentication
           headers: {
@@ -238,7 +246,7 @@ export default function HeadshotApp() {
       }
     };
     loadHeadshots();
-  }, [showToast]);
+  }, [user, showToast]);
 
   // Group headshots by date
   const groupedHeadshots = useMemo(() => {
