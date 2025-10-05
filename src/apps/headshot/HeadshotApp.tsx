@@ -205,19 +205,40 @@ export default function HeadshotApp() {
   useEffect(() => {
     const loadHeadshots = async () => {
       try {
-        const response = await fetch('/api/headshots');
+        console.log('🔄 Loading headshots...');
+        const response = await fetch('/api/headshots', {
+          credentials: 'include', // Include cookies for authentication
+          headers: {
+            'Accept': 'application/json',
+          },
+        });
+        console.log('📦 Headshots response status:', response.status);
+        
         if (response.ok) {
           const data = await response.json();
+          console.log('📦 Headshots data:', data);
           setSavedHeadshots(data.headshots || []);
+          console.log('✅ Loaded', data.headshots?.length || 0, 'headshots');
+        } else {
+          const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+          console.error('❌ Failed to load headshots:', response.status, errorData);
+          if (response.status !== 401) {
+            // Don't show error for unauthorized (user not logged in)
+            showErrorToast(`Failed to load headshots: ${errorData.error || 'Unknown error'}`, showToast);
+          }
         }
       } catch (error) {
-        console.error('Failed to load headshots:', error);
+        console.error('❌ Failed to load headshots:', error);
+        if (error instanceof Error) {
+          console.error('Error details:', error.message, error.stack);
+        }
+        showErrorToast('Failed to load headshots', showToast);
       } finally {
         setIsLoadingHistory(false);
       }
     };
     loadHeadshots();
-  }, []);
+  }, [showToast]);
 
   // Group headshots by date
   const groupedHeadshots = useMemo(() => {

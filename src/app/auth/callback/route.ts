@@ -60,15 +60,27 @@ export async function GET(request: Request) {
               </div>
               <script>
                 // Notify parent window
-                if (window.opener) {
-                  window.opener.postMessage(
-                    { type: 'SUPABASE_AUTH_SUCCESS' },
-                    '${origin}'
-                  );
+                try {
+                  if (window.opener && !window.opener.closed) {
+                    window.opener.postMessage(
+                      { type: 'SUPABASE_AUTH_SUCCESS' },
+                      '${origin}'
+                    );
+                    console.log('✅ Posted auth success message to parent window');
+                  } else {
+                    console.warn('⚠️ Parent window not available');
+                  }
+                } catch (error) {
+                  console.error('❌ Error posting message to parent:', error);
                 }
+                
                 // Close popup after a brief delay
                 setTimeout(() => {
-                  window.close();
+                  try {
+                    window.close();
+                  } catch (error) {
+                    console.error('❌ Error closing window:', error);
+                  }
                 }, 1000);
               </script>
             </body>

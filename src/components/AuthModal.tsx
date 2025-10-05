@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { X, Mail, Lock, User as UserIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/contexts/ToastContext";
@@ -20,6 +20,18 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const supabase = createClient();
   const { showToast } = useToast();
   const { refreshSession } = useAuth();
+  const popupRef = useRef<Window | null>(null);
+
+  const closePopup = useCallback(() => {
+    if (popupRef.current && !popupRef.current.closed) {
+      try {
+        popupRef.current.close();
+      } catch (error) {
+        console.warn("⚠️ Unable to close popup window", error);
+      }
+    }
+    popupRef.current = null;
+  }, []);
 
   // Listen for auth success from popup
   useEffect(() => {
@@ -28,18 +40,22 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     const handleMessage = async (event: MessageEvent) => {
       // Verify origin for security
       if (event.origin !== window.location.origin) return;
-      
-      if (event.data?.type === 'SUPABASE_AUTH_SUCCESS') {
-        console.log('✅ Google auth successful in popup');
+
+      if (event.data?.type === "SUPABASE_AUTH_SUCCESS") {
+        console.log("✅ Google auth successful in popup");
+        closePopup();
+        window.focus();
         await refreshSession();
         showToast("Successfully signed in!", "success");
         onClose();
       }
     };
 
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, [isOpen, onClose, refreshSession, showToast]);
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [isOpen, onClose, refreshSession, showToast, closePopup]);
+
+  useEffect(() => closePopup, [closePopup]);
 
   if (!isOpen) return null;
 
@@ -86,6 +102,23 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const handleGoogleAuth = async () => {
     setLoading(true);
     try {
+      // Open the popup BEFORE making the OAuth call so browsers allow window.close()
+      const width = 500;
+      const height = 600;
+      const left = window.screen.width / 2 - width / 2;
+      const top = window.screen.height / 2 - height / 2;
+
+      popupRef.current = window.open(
+        "about:blank",
+        "Google Sign In",
+        `width=${width},height=${height},left=${left},top=${top},toolbar=no,location=no,status=no,menubar=no,scrollbars=yes,resizable=yes`
+      );
+
+      if (!popupRef.current || popupRef.current.closed) {
+        popupRef.current = null;
+        throw new Error("Failed to open popup. Please allow popups for this site.");
+      }
+
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -94,26 +127,22 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
         },
       });
 
-      if (error) throw error;
+      if (error) {
+        closePopup();
+        throw error;
+      }
 
       if (data?.url) {
-        // Open OAuth URL in a new tab/popup
-        const width = 500;
-        const height = 600;
-        const left = window.screen.width / 2 - width / 2;
-        const top = window.screen.height / 2 - height / 2;
-        
-        window.open(
-          data.url,
-          'Google Sign In',
-          `width=${width},height=${height},left=${left},top=${top},toolbar=no,location=no,status=no,menubar=no,scrollbars=yes,resizable=yes`
-        );
-
+        popupRef.current.location.href = data.url;
         showToast("Complete sign-in in the popup window", "info");
-        setLoading(false);
+      } else {
+        closePopup();
+        throw new Error("No OAuth URL returned");
       }
     } catch (error) {
+      closePopup();
       showToast(error instanceof Error ? error.message : "Google sign-in failed", "error");
+    } finally {
       setLoading(false);
     }
   };
@@ -123,7 +152,10 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       <div className="relative w-full max-w-md rounded-xl border border-white/10 bg-[#0f0f13] p-6 shadow-2xl">
         {/* Close button */}
         <button
-          onClick={onClose}
+          onClick={() => {
+            closePopup();
+            onClose();
+          }}
           className="absolute right-4 top-4 rounded-lg p-1.5 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
         >
           <X className="size-5" />

@@ -31,7 +31,13 @@ export async function updateSession(request: NextRequest) {
   // supabase.auth.getUser(). A simple mistake could make it very hard to debug
   // issues with users being randomly logged out.
 
-  await supabase.auth.getUser()
+  const { error } = await supabase.auth.getUser()
+
+  // If there's an auth error on API routes, don't redirect - let the API handle it
+  if (error && request.nextUrl.pathname.startsWith('/api/')) {
+    // Return the response without redirecting for API routes
+    return supabaseResponse
+  }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is. If you're
   // creating a new response object with NextResponse.next() make sure to:
