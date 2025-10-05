@@ -1,6 +1,0 @@
-# Don't redirect API routes
-/api/* https://globs.space/api/:splat 200!
-
-# Redirect non-www to www for everything else
-https://globs.space/* https://www.globs.space/:splat 301
-
