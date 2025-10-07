@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import AppHeader from "@/components/AppHeader";
 import GlobPreview from "@/components/GlobPreview";
 import TextStage from "@/components/TextStage";
 import TextEditorPopup from "@/components/TextEditorPopup";
@@ -274,7 +273,6 @@ export default function GlobApp() {
     <div className="relative z-10 flex min-h-screen flex-col">
       <main className="relative flex flex-1 flex-col lg:flex-row">
         <section className="flex flex-1 flex-col">
-          <AppHeader />
           <div className="relative flex flex-1 flex-col items-center justify-center px-6 py-10">
             <div className="relative w-full" style={{ aspectRatio: "1 / 1", maxWidth: PREVIEW_SIZE }}>
               {/* Keep both layers mounted; toggle visibility to preserve text DOM */}

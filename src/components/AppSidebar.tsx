@@ -18,25 +18,12 @@ export default function AppSidebar() {
     ) ?? defaultApp ?? null;
 
   return (
-    <aside className="relative z-30 flex w-full flex-col border-b border-white/5 bg-[#111112] h-full sm:w-64 sm:border-b-0 sm:border-r">
-      <div className="flex items-center gap-3 px-4 py-4 sm:px-5 sm:py-6">
-        <Link href="/" className="inline-flex items-center">
-          <Image
-            src="/logo_full_gradient.svg"
-            alt="Creative Playground"
-            width={160}
-            height={36}
-            priority
-            className="h-7 w-auto"
-          />
-        </Link>
-      </div>
-
-      <div className="px-4 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:px-5">
+    <aside className="relative z-30 flex w-full flex-col bg-[#0b0b11] sm:h-[calc(100vh-44px)] sm:w-[250px] sm:border-b-0 sm:border-r border-white/10 sm:overflow-hidden sm:sticky sm:top-11">
+      <div className="px-4 pb-3 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:px-4 sm:pt-4">
         Apps
       </div>
 
-      <nav className="mt-2 flex flex-row gap-2 overflow-x-auto px-2 pb-3 sm:mt-4 sm:flex-1 sm:flex-col sm:gap-1.5 sm:overflow-y-auto sm:px-3 sm:pb-6">
+      <nav className="flex flex-row overflow-x-auto px-2 pb-3 sm:flex-1 sm:flex-col sm:gap-0.5 sm:overflow-y-auto sm:px-3 sm:pb-6">
         {apps.map((app) => {
           const targetHref = app.isDefault ? "/" : app.href;
           const isActive = currentApp?.slug === app.slug;
@@ -46,7 +33,7 @@ export default function AppSidebar() {
               key={app.slug}
               href={targetHref}
               className={cn(
-                "group relative flex min-w-[160px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:min-w-0",
+                "group relative flex min-w-[160px] items-center gap-2 rounded-lg p-2 text-sm font-medium transition-colors sm:min-w-0",
                 isActive
                   ? "bg-white/10 text-white"
                   : "text-slate-400 hover:bg-white/5 hover:text-white",
@@ -54,7 +41,7 @@ export default function AppSidebar() {
             >
               <span
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-md bg-[#1e1e27] text-slate-300 transition-colors",
+                  "flex size-6 shrink-0 items-center justify-center rounded-md bg-[#1e1e27] text-slate-300 transition-colors",
                   isActive ? "bg-white/20 text-white" : "group-hover:bg-white/10 group-hover:text-white",
                 )}
               >

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import AppHeader from "@/components/AppHeader";
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AiIdeaIcon, AiImageIcon, Camera02Icon, ColorsIcon, HairDryerIcon, MinusSignIcon, Suit01Icon, TShirtIcon } from '@hugeicons-pro/core-stroke-rounded'
 import {
@@ -749,7 +748,6 @@ export default function HeadshotApp() {
           />
 
           <div className="flex-1 flex flex-col overflow-hidden">
-          <AppHeader />
             <div className="flex flex-col gap-4 flex-1 w-full mx-auto p-4 justify-center items-center pb-12">
               <div className="flex flex-wrap gap-px justify-center w-full flex-1 overflow-y-auto">
                 {showEmptyState ? (
