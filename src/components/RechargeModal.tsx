@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X, Zap, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { CREDIT_PACKAGES } from "@/lib/stripe/constants";
+import { createPortal } from "react-dom";
 
 interface RechargeModalProps {
   isOpen: boolean;
@@ -13,9 +14,14 @@ interface RechargeModalProps {
 
 export default function RechargeModal({ isOpen, onClose }: RechargeModalProps) {
   const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const { user } = useAuth();
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!isOpen || !mounted) return null;
 
   const handlePackageSelect = async (priceId: string, amount: number, credits: number) => {
     if (!user) {
@@ -48,8 +54,8 @@ export default function RechargeModal({ isOpen, onClose }: RechargeModalProps) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="relative w-full max-w-2xl rounded-xl border border-white/10 bg-[#0f0f13] p-6 shadow-2xl">
         {/* Close button */}
         <button
@@ -131,7 +137,7 @@ export default function RechargeModal({ isOpen, onClose }: RechargeModalProps) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
-
