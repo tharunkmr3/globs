@@ -10,6 +10,8 @@ export type AppDescriptor = {
   href: string;
   /** Short label shown in the apps launcher. */
   name: string;
+  /** Path to SVG or image used as the app icon. */
+  icon: string;
   /** One or two sentence description explaining what the app does. */
   description: string;
   /** Optional accent color used for hover/outline states. */
@@ -20,22 +22,25 @@ export type AppDescriptor = {
 
 export const apps: AppDescriptor[] = [
   {
-    slug: "glob",
-    href: "/glob",
-    name: "Gradient shapes",
-    description:
-      "Generate soft gradient globes from Tailwind colors, blur them to perfection, and export high-res PNGs in one click.",
-    accent: "#6366f1",
-    isDefault: true,
-  },
-  {
     slug: "headshot",
     href: "/headshot",
     name: "Professional headshots",
+    icon: "/headshot.svg",
     description:
       "Upload a photo and let AI retouch lighting, attire, and background for a linkedin-ready headshot.",
     accent: "#34d399",
+    isDefault: true,
   },
+  {
+    slug: "glob",
+    href: "/glob",
+    name: "Gradient shapes",
+    icon: "/gradient_generator.svg",
+    description:
+      "Generate soft gradient globes from Tailwind colors, blur them to perfection, and export high-res PNGs in one click.",
+    accent: "#6366f1",
+  },
+  
 ];
 
 export const getDefaultApp = () => apps.find((app) => app.isDefault) ?? apps[0] ?? null;
